@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Page editor | Pagecraft</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" th:href="@{/}">Pagecraft<span>.</span></a>
+    <a class="muted" th:href="@{/workspaces/{id}(id=${workspace.id})}"
+       th:text="${workspace.name}">Workspace</a>
+</header>
+
+<main class="container narrow">
+    <p class="breadcrumb">
+        <a th:href="@{/workspaces/{id}(id=${workspace.id})}"
+           th:text="${workspace.name}">Workspace</a> / Page editor
+    </p>
+
+    <section class="hero compact">
+        <p class="eyebrow">PAGE EDITOR</p>
+        <h1 th:text="${page != null ? 'Edit page' : 'Create a page'}">Create a page</h1>
+        <p class="muted">Capture your thoughts, notes and ideas.</p>
+    </section>
+
+    <section class="panel">
+        <form th:action="${formAction}" th:object="${pageForm}" method="post">
+            <label for="title">Page title</label>
+            <input id="title" type="text" th:field="*{title}"
+                   placeholder="Give your page a title">
+            <p class="error" th:errors="*{title}"></p>
+
+            <label for="content">Content</label>
+            <textarea id="content" th:field="*{content}" rows="16"
+                      placeholder="Start writing..."></textarea>
+
+            <div class="actions">
+                <button type="submit">Save page</button>
+                <a class="button secondary"
+                   th:href="@{/workspaces/{id}(id=${workspace.id})}">Cancel</a>
+            </div>
+        </form>
+    </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pagecraft | Workspaces</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" th:href="@{/}">Pagecraft<span>.</span></a>
+    <span class="muted">Your knowledge, organised.</span>
+</header>
+
+<main class="container">
+    <section class="hero">
+        <p class="eyebrow">YOUR PERSONAL KNOWLEDGE SPACE</p>
+        <h1>Think. Write. Organise.</h1>
+        <p class="muted">Create workspaces and keep your ideas and notes together.</p>
+    </section>
+
+    <p class="success" th:if="${successMessage}" th:text="${successMessage}"></p>
+
+    <section class="panel">
+        <h2>Create a workspace</h2>
+        <form th:action="@{/workspaces}" th:object="${workspaceForm}" method="post">
+            <label for="name">Workspace name</label>
+            <input id="name" type="text" th:field="*{name}"
+                   placeholder="e.g. Learning, Projects, Research">
+            <p class="error" th:errors="*{name}"></p>
+
+            <label for="description">Description <span class="muted">(optional)</span></label>
+            <textarea id="description" th:field="*{description}" rows="3"
+                      placeholder="What is this workspace for?"></textarea>
+            <p class="error" th:errors="*{description}"></p>
+
+            <button type="submit">Create workspace</button>
+        </form>
+    </section>
+
+    <section class="section">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">YOUR COLLECTIONS</p>
+                <h2>Workspaces</h2>
+            </div>
+            <span class="count" th:text="${workspaces.size()} + ' total'">0 total</span>
+        </div>
+
+        <div class="empty-state" th:if="${workspaces.isEmpty()}">
+            <h3>Your space starts here.</h3>
+            <p class="muted">Create your first workspace to start organising your pages.</p>
+        </div>
+
+        <div class="workspace-grid" th:unless="${workspaces.isEmpty()}">
+            <a class="workspace-card"
+               th:each="workspace : ${workspaces}"
+               th:href="@{/workspaces/{id}(id=${workspace.id})}">
+                <span class="card-icon">▤</span>
+                <h3 th:text="${workspace.name}">Workspace name</h3>
+                <p class="muted" th:text="${workspace.description != null and !workspace.description.isBlank() ? workspace.description : 'No description yet.'}"></p>
+                <span class="card-meta"
+                      th:text="${workspace.pageCount} + ' pages'">0 pages</span>
+            </a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

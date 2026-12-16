@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${page.title} + ' | Pagecraft'">Page | Pagecraft</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" th:href="@{/}">Pagecraft<span>.</span></a>
+    <a class="muted" th:href="@{/workspaces/{id}(id=${workspace.id})}"
+       th:text="${workspace.name}">Workspace</a>
+</header>
+
+<main class="container narrow">
+    <p class="breadcrumb">
+        <a th:href="@{/}">Workspaces</a> /
+        <a th:href="@{/workspaces/{id}(id=${workspace.id})}"
+           th:text="${workspace.name}">Workspace</a> /
+        <span th:text="${page.title}">Page</span>
+    </p>
+
+    <p class="success" th:if="${successMessage}" th:text="${successMessage}"></p>
+
+    <article class="document">
+        <p class="eyebrow">PAGE</p>
+        <h1 th:text="${page.title}">Page title</h1>
+        <p class="muted document-meta"
+           th:text="'Last updated ' + ${#temporals.format(page.updatedAt, 'dd MMM yyyy HH:mm')}">
+            Last updated
+        </p>
+        <div class="document-content" th:text="${page.content}">Page content</div>
+    </article>
+
+    <div class="actions page-actions">
+        <a class="button" th:href="@{/workspaces/{wid}/pages/{pid}/edit(wid=${workspace.id},pid=${page.id})}">Edit page</a>
+        <form th:action="@{/workspaces/{wid}/pages/{pid}/delete(wid=${workspace.id},pid=${page.id})}"
+              method="post"
+              onsubmit="return confirm('Delete this page?');">
+            <button class="button danger" type="submit">Delete page</button>
+        </form>
+        <a class="button secondary"
+           th:href="@{/workspaces/{id}(id=${workspace.id})}">Back to workspace</a>
+    </div>
+</main>
+</body>
+</html>

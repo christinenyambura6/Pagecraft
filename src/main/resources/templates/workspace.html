@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${workspace.name} + ' | Pagecraft'">Workspace | Pagecraft</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" th:href="@{/}">Pagecraft<span>.</span></a>
+    <a class="muted" th:href="@{/}">All workspaces</a>
+</header>
+
+<main class="container">
+    <p class="breadcrumb"><a th:href="@{/}">Workspaces</a> / <span th:text="${workspace.name}"></span></p>
+
+    <p class="success" th:if="${successMessage}" th:text="${successMessage}"></p>
+
+    <section class="hero compact">
+        <p class="eyebrow">WORKSPACE</p>
+        <h1 th:text="${workspace.name}">Workspace name</h1>
+        <p class="muted" th:text="${workspace.description}">Workspace description</p>
+        <div class="actions">
+            <a class="button" th:href="@{/workspaces/{id}/pages/new(id=${workspace.id})}">+ New page</a>
+            <form th:action="@{/workspaces/{id}/delete(id=${workspace.id})}"
+                  method="post"
+                  onsubmit="return confirm('Delete this workspace and all its pages?');">
+                <button class="button danger" type="submit">Delete workspace</button>
+            </form>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">YOUR NOTES</p>
+                <h2>Pages</h2>
+            </div>
+            <span class="count" th:text="${pages.size()} + ' total'">0 total</span>
+        </div>
+
+        <div class="empty-state" th:if="${pages.isEmpty()}">
+            <h3>No pages yet.</h3>
+            <p class="muted">Create your first page in this workspace.</p>
+        </div>
+
+        <div class="page-list" th:unless="${pages.isEmpty()}">
+            <a class="page-row" th:each="page : ${pages}"
+               th:href="@{/workspaces/{wid}/pages/{pid}(wid=${workspace.id},pid=${page.id})}">
+                <span class="page-icon">▤</span>
+                <span class="page-info">
+                    <strong th:text="${page.title}">Page title</strong>
+                    <small class="muted"
+                           th:text="${#temporals.format(page.updatedAt, 'dd MMM yyyy HH:mm')}">Updated date</small>
+                </span>
+                <span class="arrow">→</span>
+            </a>
+        </div>
+    </section>
+</main>
+</body>
+</html>
