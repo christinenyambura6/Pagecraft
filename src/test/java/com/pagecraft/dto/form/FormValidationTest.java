@@ -1,0 +1,106 @@
+package com.pagecraft.dto.form;
+
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import jakarta.validation.ValidatorFactory;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class FormValidationTest {
+
+    private static ValidatorFactory validatorFactory;
+    private static Validator validator;
+
+    @BeforeAll
+    static void setUp() {
+        validatorFactory = Validation.buildDefaultValidatorFactory();
+        validator = validatorFactory.getValidator();
+    }
+
+    @AfterAll
+    static void tearDown() {
+        validatorFactory.close();
+    }
+
+    @Test
+    void workspaceFormShouldRejectBlankName() {
+        WorkspaceForm form = new WorkspaceForm();
+        form.setName(" ");
+
+        assertTrue(
+                validator.validate(form).stream()
+                        .anyMatch(error -> error.getPropertyPath()
+                                .toString().equals("name"))
+        );
+    }
+
+    @Test
+    void workspaceFormShouldRejectNameLongerThan120Characters() {
+        WorkspaceForm form = new WorkspaceForm();
+        form.setName("a".repeat(121));
+
+        assertTrue(
+                validator.validate(form).stream()
+                        .anyMatch(error -> error.getPropertyPath()
+                                .toString().equals("name"))
+        );
+    }
+
+    @Test
+    void workspaceFormShouldRejectDescriptionLongerThan2000Characters() {
+        WorkspaceForm form = new WorkspaceForm();
+        form.setName("Cybersecurity");
+        form.setDescription("a".repeat(2001));
+
+        assertTrue(
+                validator.validate(form).stream()
+                        .anyMatch(error -> error.getPropertyPath()
+                                .toString().equals("description"))
+        );
+    }
+
+    @Test
+    void workspaceFormShouldAcceptValidValues() {
+        WorkspaceForm form = new WorkspaceForm();
+        form.setName("Cybersecurity");
+        form.setDescription("Security learning notes");
+
+        assertTrue(validator.validate(form).isEmpty());
+    }
+
+    @Test
+    void pageFormShouldRejectBlankTitle() {
+        PageForm form = new PageForm();
+        form.setTitle(" ");
+
+        assertTrue(
+                validator.validate(form).stream()
+                        .anyMatch(error -> error.getPropertyPath()
+                                .toString().equals("title"))
+        );
+    }
+
+    @Test
+    void pageFormShouldRejectTitleLongerThan200Characters() {
+        PageForm form = new PageForm();
+        form.setTitle("a".repeat(201));
+
+        assertTrue(
+                validator.validate(form).stream()
+                        .anyMatch(error -> error.getPropertyPath()
+                                .toString().equals("title"))
+        );
+    }
+
+    @Test
+    void pageFormShouldAcceptValidTitleAndContent() {
+        PageForm form = new PageForm();
+        form.setTitle("Cybersecurity Fundamentals");
+        form.setContent("Learning notes");
+
+        assertTrue(validator.validate(form).isEmpty());
+    }
+}
