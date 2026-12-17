@@ -55,7 +55,7 @@ public class PageService {
         Page page = new Page();
         page.setWorkspace(workspace);
         page.setTitle(title.trim());
-        page.setContent(content == null ? "" : content);
+        page.setContent(PageContentSanitizer.sanitize(content));
 
         return toView(pageRepository.save(page));
     }
@@ -72,7 +72,7 @@ public class PageService {
 
         Page page = getPage(workspaceId, pageId);
         page.setTitle(title.trim());
-        page.setContent(content == null ? "" : content);
+        page.setContent(PageContentSanitizer.sanitize(content));
 
         return toView(pageRepository.save(page));
     }
@@ -111,7 +111,7 @@ public class PageService {
                 page.getId(),
                 page.getWorkspace().getId(),
                 page.getTitle(),
-                page.getContent(),
+                PageContentSanitizer.sanitize(page.getContent()),
                 page.getCreatedAt(),
                 page.getUpdatedAt()
         );

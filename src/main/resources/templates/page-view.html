@@ -30,7 +30,7 @@
            th:text="'Last updated ' + ${#temporals.format(page.updatedAt, 'dd MMM yyyy HH:mm')}">
             Last updated
         </p>
-        <div class="document-content" th:text="${page.content}">Page content</div>
+        <div class="document-content" th:utext="${page.content}">Page content</div>
     </article>
 
     <div class="actions page-actions">

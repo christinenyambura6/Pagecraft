@@ -2,6 +2,7 @@ package com.pagecraft.controller;
 
 import com.pagecraft.dto.PageView;
 import com.pagecraft.dto.form.PageForm;
+import com.pagecraft.service.PageContentSanitizer;
 import com.pagecraft.service.PageService;
 import com.pagecraft.service.WorkspaceService;
 import jakarta.validation.Valid;
@@ -49,6 +50,7 @@ public class PageController {
             RedirectAttributes redirectAttributes
     ) {
         if (bindingResult.hasErrors()) {
+            form.setContent(PageContentSanitizer.sanitize(form.getContent()));
             model.addAttribute(
                     "workspace", workspaceService.findById(workspaceId)
             );
@@ -118,6 +120,7 @@ public class PageController {
             RedirectAttributes redirectAttributes
     ) {
         if (bindingResult.hasErrors()) {
+            form.setContent(PageContentSanitizer.sanitize(form.getContent()));
             model.addAttribute(
                     "workspace", workspaceService.findById(workspaceId)
             );

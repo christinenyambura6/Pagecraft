@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Page editor | Pagecraft</title>
     <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css"
+          rel="stylesheet">
 </head>
 <body>
 <header class="topbar">
@@ -26,15 +28,21 @@
     </section>
 
     <section class="panel">
-        <form th:action="${formAction}" th:object="${pageForm}" method="post">
+        <form id="pageForm" th:action="${formAction}"
+              th:object="${pageForm}" method="post">
+
             <label for="title">Page title</label>
             <input id="title" type="text" th:field="*{title}"
                    placeholder="Give your page a title">
             <p class="error" th:errors="*{title}"></p>
 
-            <label for="content">Content</label>
-            <textarea id="content" th:field="*{content}" rows="16"
-                      placeholder="Start writing..."></textarea>
+            <label for="editor">Content</label>
+
+            <!-- Holds the HTML submitted to Spring. -->
+            <textarea id="content" th:field="*{content}" hidden></textarea>
+
+            <!-- Quill creates the rich-text editing surface here. -->
+            <div id="editor" class="rich-editor"></div>
 
             <div class="actions">
                 <button type="submit">Save page</button>
@@ -44,5 +52,41 @@
         </form>
     </section>
 </main>
+
+<script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
+<script>
+    const contentField = document.getElementById('content');
+    const form = document.getElementById('pageForm');
+
+    const quill = new Quill('#editor', {
+        theme: 'snow',
+        placeholder: 'Start writing...',
+        modules: {
+            toolbar: [
+                [{ header: [1, 2, 3, false] }],
+                ['bold', 'italic', 'underline', 'strike'],
+                [{ list: 'ordered' }, { list: 'bullet' }],
+                ['blockquote', 'code-block'],
+                ['link'],
+                ['clean']
+            ]
+        }
+    });
+
+    // Existing content has already been sanitized by the server.
+    const initialContent = contentField.value;
+    if (initialContent && initialContent.trim()) {
+        quill.clipboard.dangerouslyPasteHTML(initialContent, 'silent');
+    }
+
+    // Submit Quill's semantic HTML rather than its internal editor markup.
+    form.addEventListener('submit', function () {
+        if (quill.getText().trim().length === 0) {
+            contentField.value = '';
+        } else {
+            contentField.value = quill.getSemanticHTML();
+        }
+    });
+</script>
 </body>
 </html>

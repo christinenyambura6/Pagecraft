@@ -140,6 +140,28 @@ class PageServiceTest {
     }
 
     @Test
+    void createShouldSanitizeRichTextContent() {
+        when(workspaceRepository.findById(1L))
+                .thenReturn(Optional.of(workspace));
+        when(pageRepository.save(any(Page.class)))
+                .thenAnswer(invocation -> {
+                    Page saved = invocation.getArgument(0);
+                    ReflectionTestUtils.setField(saved, "id", 11L);
+                    return saved;
+                });
+
+        PageView result = pageService.create(
+                1L,
+                "Security Notes",
+                "<p>Safe</p><script>alert('xss')</script>"
+        );
+
+        assertTrue(result.content().contains("<p>Safe</p>"));
+        assertFalse(result.content().contains("<script"));
+        assertFalse(result.content().contains("alert"));
+    }
+
+    @Test
     void createShouldDefaultNullContentToEmptyString() {
         when(workspaceRepository.findById(1L))
                 .thenReturn(Optional.of(workspace));
@@ -196,6 +218,24 @@ class PageServiceTest {
         assertEquals("Updated content.", result.content());
 
         verify(pageRepository).save(page);
+    }
+
+    @Test
+    void updateShouldSanitizeRichTextContent() {
+        when(pageRepository.findById(10L))
+                .thenReturn(Optional.of(page));
+        when(pageRepository.save(page)).thenReturn(page);
+
+        PageView result = pageService.update(
+                1L,
+                10L,
+                "Security Notes",
+                "<h2>Safe heading</h2><script>alert('xss')</script>"
+        );
+
+        assertTrue(result.content().contains("<h2>Safe heading</h2>"));
+        assertFalse(result.content().contains("<script"));
+        assertFalse(result.content().contains("alert"));
     }
 
     @Test
