@@ -1,11 +1,14 @@
 package com.pagecraft.controller;
 
 import com.pagecraft.dto.PageView;
+import com.pagecraft.dto.PageAutosaveRequest;
+import com.pagecraft.dto.PageAutosaveResponse;
 import com.pagecraft.dto.form.PageForm;
 import com.pagecraft.service.PageContentSanitizer;
 import com.pagecraft.service.PageService;
 import com.pagecraft.service.WorkspaceService;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -157,4 +160,38 @@ public class PageController {
 
         return "redirect:/workspaces/" + workspaceId;
     }
+
+    @PostMapping(
+            value = "/workspaces/{workspaceId}/pages/autosave",
+            consumes = MediaType.APPLICATION_JSON_VALUE
+    )
+    @ResponseBody
+    public PageAutosaveResponse autosaveNewPage(
+            @PathVariable Long workspaceId,
+            @Valid @RequestBody PageAutosaveRequest request
+    ) {
+        PageView page = pageService.create(
+                workspaceId, request.title(), request.content()
+        );
+
+        return new PageAutosaveResponse(page.id());
+    }
+
+    @PostMapping(
+            value = "/workspaces/{workspaceId}/pages/{pageId}/autosave",
+            consumes = MediaType.APPLICATION_JSON_VALUE
+    )
+    @ResponseBody
+    public PageAutosaveResponse autosaveExistingPage(
+            @PathVariable Long workspaceId,
+            @PathVariable Long pageId,
+            @Valid @RequestBody PageAutosaveRequest request
+    ) {
+        PageView page = pageService.update(
+                workspaceId, pageId, request.title(), request.content()
+        );
+
+        return new PageAutosaveResponse(page.id());
+    }
+
 }

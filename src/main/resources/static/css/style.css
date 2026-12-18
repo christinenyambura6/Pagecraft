@@ -403,3 +403,31 @@ button:hover,
 .document-content a {
     text-decoration: underline;
 }
+
+/* Autosave status */
+.save-status {
+    margin: -12px 0 20px;
+    font-size: 0.875rem;
+    color: #777;
+}
+
+.save-status[data-state="saving"] {
+    color: #926b20;
+}
+
+.save-status[data-state="saved"] {
+    color: #27834b;
+}
+
+.save-status[data-state="error"] {
+    color: #c0392b;
+}
+
+.save-status[data-state="pending"] {
+    color: #777;
+}
+
+#saveButton:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}

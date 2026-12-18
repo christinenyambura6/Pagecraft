@@ -23,31 +23,47 @@
 
     <section class="hero compact">
         <p class="eyebrow">PAGE EDITOR</p>
-        <h1 th:text="${page != null ? 'Edit page' : 'Create a page'}">Create a page</h1>
+        <h1 th:text="${page != null ? 'Edit page' : 'Create a page'}">
+            Create a page
+        </h1>
         <p class="muted">Capture your thoughts, notes and ideas.</p>
     </section>
 
     <section class="panel">
-        <form id="pageForm" th:action="${formAction}"
-              th:object="${pageForm}" method="post">
+        <form id="pageForm"
+              th:action="${formAction}"
+              th:object="${pageForm}"
+              th:data-autosave-base-url="@{/workspaces/{id}/pages(id=${workspace.id})}"
+              th:data-page-id="${page != null ? page.id : ''}"
+              method="post">
 
             <label for="title">Page title</label>
-            <input id="title" type="text" th:field="*{title}"
+            <input id="title"
+                   type="text"
+                   th:field="*{title}"
+                   maxlength="200"
                    placeholder="Give your page a title">
             <p class="error" th:errors="*{title}"></p>
 
             <label for="editor">Content</label>
 
-            <!-- Holds the HTML submitted to Spring. -->
             <textarea id="content" th:field="*{content}" hidden></textarea>
 
-            <!-- Quill creates the rich-text editing surface here. -->
             <div id="editor" class="rich-editor"></div>
 
+            <p id="saveStatus"
+               class="save-status"
+               role="status"
+               aria-live="polite">
+                Changes save automatically.
+            </p>
+
             <div class="actions">
-                <button type="submit">Save page</button>
+                <button id="saveButton" type="submit">Save page</button>
                 <a class="button secondary"
-                   th:href="@{/workspaces/{id}(id=${workspace.id})}">Cancel</a>
+                   th:href="@{/workspaces/{id}(id=${workspace.id})}">
+                    Cancel
+                </a>
             </div>
         </form>
     </section>
@@ -57,6 +73,12 @@
 <script>
     const contentField = document.getElementById('content');
     const form = document.getElementById('pageForm');
+    const titleField = document.getElementById('title');
+    const saveStatus = document.getElementById('saveStatus');
+    const saveButton = document.getElementById('saveButton');
+
+    const baseUrl = form.dataset.autosaveBaseUrl;
+    let pageId = form.dataset.pageId || null;
 
     const quill = new Quill('#editor', {
         theme: 'snow',
@@ -73,18 +95,182 @@
         }
     });
 
-    // Existing content has already been sanitized by the server.
+    // Load existing content before registering autosave listeners.
     const initialContent = contentField.value;
+
     if (initialContent && initialContent.trim()) {
         quill.clipboard.dangerouslyPasteHTML(initialContent, 'silent');
     }
 
-    // Submit Quill's semantic HTML rather than its internal editor markup.
-    form.addEventListener('submit', function () {
+    const DEBOUNCE_DELAY = 800;
+
+    let revision = 0;
+    let savedRevision = 0;
+    let debounceTimer = null;
+    let saveInProgress = null;
+
+    function getEditorContent() {
         if (quill.getText().trim().length === 0) {
-            contentField.value = '';
-        } else {
-            contentField.value = quill.getSemanticHTML();
+            return '';
+        }
+
+        return quill.getSemanticHTML();
+    }
+
+    function setStatus(message, state) {
+        saveStatus.textContent = message;
+        saveStatus.dataset.state = state || '';
+    }
+
+    function markDirty() {
+        revision++;
+
+        if (!titleField.value.trim()) {
+            setStatus('Add a title to enable autosave.', 'pending');
+            return;
+        }
+
+        setStatus('Unsaved changes', 'pending');
+
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(saveChanges, DEBOUNCE_DELAY);
+    }
+
+    async function saveChanges() {
+        clearTimeout(debounceTimer);
+
+        // Wait for an existing request rather than sending overlapping writes.
+        if (saveInProgress) {
+            const existingResult = await saveInProgress;
+
+            if (!existingResult) {
+                return false;
+            }
+
+            if (savedRevision < revision) {
+                return saveChanges();
+            }
+
+            return savedRevision === revision;
+        }
+
+        if (savedRevision === revision) {
+            return true;
+        }
+
+        const title = titleField.value.trim();
+
+        if (!title) {
+            setStatus('Add a title before saving.', 'error');
+            titleField.focus();
+            return false;
+        }
+
+        if (title.length > 200) {
+            setStatus('The title cannot exceed 200 characters.', 'error');
+            titleField.focus();
+            return false;
+        }
+
+        const currentRevision = revision;
+        const content = getEditorContent();
+
+        const endpoint = pageId
+            ? `${baseUrl}/${pageId}/autosave`
+            : `${baseUrl}/autosave`;
+
+        setStatus('Saving…', 'saving');
+        saveButton.disabled = true;
+
+        const task = (async function () {
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        title: title,
+                        content: content
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Save failed: HTTP ${response.status}`);
+                }
+
+                const result = await response.json();
+
+                if (!result.pageId) {
+                    throw new Error('The server did not return a page ID.');
+                }
+
+                // Remember the ID so future saves update rather than create.
+                pageId = String(result.pageId);
+                form.dataset.pageId = pageId;
+
+                savedRevision = currentRevision;
+
+                if (savedRevision === revision) {
+                    setStatus('All changes saved.', 'saved');
+                } else {
+                    setStatus('Saving latest changes…', 'saving');
+                }
+
+                return true;
+            } catch (error) {
+                console.error('Page autosave error:', error);
+                setStatus('Save failed. Check your connection and try again.', 'error');
+                return false;
+            }
+        })();
+
+        saveInProgress = task;
+
+        const result = await task;
+
+        if (saveInProgress === task) {
+            saveInProgress = null;
+        }
+
+        saveButton.disabled = false;
+
+        // If the user edited while the request was running, save the latest
+        // revision immediately, without overlapping the previous request.
+        if (result && savedRevision < revision) {
+            return saveChanges();
+        }
+
+        return result && savedRevision === revision;
+    }
+
+    quill.on('text-change', markDirty);
+    titleField.addEventListener('input', markDirty);
+
+    form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+
+        clearTimeout(debounceTimer);
+
+        // Make sure the latest content is included in the final save.
+        if (savedRevision < revision || !pageId) {
+            const success = await saveChanges();
+
+            if (!success) {
+                return;
+            }
+        }
+
+        if (pageId && savedRevision === revision) {
+            window.location.assign(`${baseUrl}/${pageId}`);
+        }
+    });
+
+    // Warn before leaving if edits have not reached the server.
+    window.addEventListener('beforeunload', function (event) {
+        if (savedRevision < revision || saveInProgress) {
+            event.preventDefault();
+            event.returnValue = '';
         }
     });
 </script>

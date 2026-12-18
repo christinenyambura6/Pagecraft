@@ -212,4 +212,98 @@ class PageControllerTest {
 
         verify(pageService).delete(1L, 10L);
     }
+
+    @Test
+    void autosaveNewPageShouldCreatePageAndReturnPageId()
+            throws Exception {
+        when(pageService.create(
+                1L,
+                "Autosaved page",
+                "<p>My notes</p>"
+        )).thenReturn(page());
+
+        mockMvc.perform(post("/workspaces/1/pages/autosave")
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                    "title": "Autosaved page",
+                                    "content": "<p>My notes</p>"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(
+                        "application/json"
+                ))
+                .andExpect(jsonPath("$.pageId").value(10));
+
+        verify(pageService).create(
+                1L, "Autosaved page", "<p>My notes</p>"
+        );
+    }
+
+    @Test
+    void autosaveExistingPageShouldUpdatePageAndReturnPageId()
+            throws Exception {
+        when(pageService.update(
+                1L,
+                10L,
+                "Updated notes",
+                "<p>Latest content</p>"
+        )).thenReturn(page());
+
+        mockMvc.perform(post("/workspaces/1/pages/10/autosave")
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                    "title": "Updated notes",
+                                    "content": "<p>Latest content</p>"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pageId").value(10));
+
+        verify(pageService).update(
+                1L, 10L, "Updated notes", "<p>Latest content</p>"
+        );
+    }
+
+    @Test
+    void autosaveNewPageShouldRejectBlankTitle()
+            throws Exception {
+        mockMvc.perform(post("/workspaces/1/pages/autosave")
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                    "title": " ",
+                                    "content": "<p>My notes</p>"
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verify(pageService, never()).create(
+                anyLong(), anyString(), anyString()
+        );
+    }
+
+    @Test
+    void autosaveNewPageShouldRejectTitleLongerThan200Characters()
+            throws Exception {
+        String longTitle = "a".repeat(201);
+        String request = """
+                {
+                    "title": "%s",
+                    "content": "<p>My notes</p>"
+                }
+                """.formatted(longTitle);
+
+        mockMvc.perform(post("/workspaces/1/pages/autosave")
+                        .contentType("application/json")
+                        .content(request))
+                .andExpect(status().isBadRequest());
+
+        verify(pageService, never()).create(
+                anyLong(), anyString(), anyString()
+        );
+    }
+
 }
