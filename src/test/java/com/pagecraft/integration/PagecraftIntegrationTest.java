@@ -14,6 +14,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
@@ -87,6 +89,69 @@ class PagecraftIntegrationTest {
 
         assertThat(workspaceService.findById(workspace.id()).pageCount())
                 .isEqualTo(1);
+    }
+
+    @Test
+    void shouldSearchPagesByTitleAndContentWithoutCrossingWorkspaces() {
+        WorkspaceView firstWorkspace = workspaceService.create(
+                "Primary Workspace",
+                "Search test workspace"
+        );
+        WorkspaceView secondWorkspace = workspaceService.create(
+                "Secondary Workspace",
+                "Another search test workspace"
+        );
+
+        PageView titleMatch = pageService.create(
+                firstWorkspace.id(),
+                "SOC Investigation Guide",
+                "Incident response notes"
+        );
+        PageView contentMatch = pageService.create(
+                firstWorkspace.id(),
+                "Threat Monitoring",
+                "Notes about suspicious authentication activity"
+        );
+        pageService.create(
+                secondWorkspace.id(),
+                "SOC Reference",
+                "This page belongs to another workspace"
+        );
+
+        List<PageView> titleResults = pageService.searchByWorkspaceId(
+                firstWorkspace.id(), "sOc"
+        );
+        List<PageView> contentResults = pageService.searchByWorkspaceId(
+                firstWorkspace.id(), "AUTHENTICATION"
+        );
+
+        assertThat(titleResults)
+                .extracting(PageView::id)
+                .containsExactly(titleMatch.id());
+        assertThat(contentResults)
+                .extracting(PageView::id)
+                .containsExactly(contentMatch.id());
+        assertThat(titleResults)
+                .allSatisfy(result ->
+                        assertThat(result.workspaceId())
+                                .isEqualTo(firstWorkspace.id())
+                );
+    }
+
+    @Test
+    void shouldReturnAllPagesWhenSearchQueryIsBlank() {
+        WorkspaceView workspace = workspaceService.create(
+                "Blank Search Workspace",
+                "Testing empty search queries"
+        );
+        pageService.create(workspace.id(), "First Page", "First content");
+        pageService.create(workspace.id(), "Second Page", "Second content");
+
+        List<PageView> results = pageService.searchByWorkspaceId(
+                workspace.id(), "   "
+        );
+
+        assertThat(results).hasSize(2);
     }
 
     @Test

@@ -98,16 +98,32 @@ class WorkspaceControllerTest {
     @Test
     void showWorkspaceShouldDisplayWorkspaceAndPages() throws Exception {
         when(workspaceService.findById(1L)).thenReturn(workspace());
-        when(pageService.findByWorkspaceId(1L)).thenReturn(List.of());
+        when(pageService.searchByWorkspaceId(1L, ""))
+                .thenReturn(List.of());
 
         mockMvc.perform(get("/workspaces/1"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("workspace"))
                 .andExpect(model().attributeExists("workspace"))
-                .andExpect(model().attributeExists("pages"));
+                .andExpect(model().attributeExists("pages"))
+                .andExpect(model().attribute("query", ""));
 
         verify(workspaceService).findById(1L);
-        verify(pageService).findByWorkspaceId(1L);
+        verify(pageService).searchByWorkspaceId(1L, "");
+    }
+
+    @Test
+    void showWorkspaceShouldPassSearchQueryToPageService() throws Exception {
+        when(workspaceService.findById(1L)).thenReturn(workspace());
+        when(pageService.searchByWorkspaceId(1L, "security"))
+                .thenReturn(List.of());
+
+        mockMvc.perform(get("/workspaces/1").param("q", "security"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("workspace"))
+                .andExpect(model().attribute("query", "security"));
+
+        verify(pageService).searchByWorkspaceId(1L, "security");
     }
 
     @Test

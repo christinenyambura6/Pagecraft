@@ -431,3 +431,45 @@ button:hover,
     opacity: 0.65;
     cursor: wait;
 }
+
+/* Workspace page search */
+.page-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 22px;
+}
+
+.page-search input {
+    flex: 1;
+    min-width: 0;
+    background: var(--surface);
+}
+
+.page-search button {
+    flex-shrink: 0;
+}
+
+.page-search .muted {
+    padding: 8px;
+    font-size: 0.9rem;
+}
+
+.page-search .muted:hover {
+    color: var(--accent-dark);
+    text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+    .page-search {
+        flex-wrap: wrap;
+    }
+
+    .page-search input {
+        flex-basis: 100%;
+    }
+
+    .page-search button {
+        flex: 1;
+    }
+}

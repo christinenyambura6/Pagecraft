@@ -13,7 +13,10 @@
 </header>
 
 <main class="container">
-    <p class="breadcrumb"><a th:href="@{/}">Workspaces</a> / <span th:text="${workspace.name}"></span></p>
+    <p class="breadcrumb">
+        <a th:href="@{/}">Workspaces</a> /
+        <span th:text="${workspace.name}"></span>
+    </p>
 
     <p class="success" th:if="${successMessage}" th:text="${successMessage}"></p>
 
@@ -37,22 +40,52 @@
                 <p class="eyebrow">YOUR NOTES</p>
                 <h2>Pages</h2>
             </div>
-            <span class="count" th:text="${pages.size()} + ' total'">0 total</span>
+            <span class="count"
+                  th:text="${query.isBlank() ? pages.size() + ' total' : pages.size() + ' matches'}">
+                0 total
+            </span>
         </div>
 
-        <div class="empty-state" th:if="${pages.isEmpty()}">
+        <form class="page-search"
+              th:action="@{/workspaces/{id}(id=${workspace.id})}"
+              method="get">
+            <input type="search"
+                   name="q"
+                   placeholder="Search page titles and content..."
+                   aria-label="Search pages"
+                   th:value="${query}">
+            <button class="button" type="submit">Search</button>
+            <a class="muted"
+               th:if="${!query.isBlank()}"
+               th:href="@{/workspaces/{id}(id=${workspace.id})}">
+                Clear
+            </a>
+        </form>
+
+        <div class="empty-state"
+             th:if="${pages.isEmpty() and query.isBlank()}">
             <h3>No pages yet.</h3>
             <p class="muted">Create your first page in this workspace.</p>
         </div>
 
-        <div class="page-list" th:unless="${pages.isEmpty()}">
+        <div class="empty-state"
+             th:if="${pages.isEmpty() and !query.isBlank()}">
+            <h3>No matching pages found.</h3>
+            <p class="muted">
+                Try another search term or clear your search to see all pages.
+            </p>
+        </div>
+
+        <div class="page-list" th:if="${!pages.isEmpty()}">
             <a class="page-row" th:each="page : ${pages}"
                th:href="@{/workspaces/{wid}/pages/{pid}(wid=${workspace.id},pid=${page.id})}">
                 <span class="page-icon">▤</span>
                 <span class="page-info">
                     <strong th:text="${page.title}">Page title</strong>
                     <small class="muted"
-                           th:text="${#temporals.format(page.updatedAt, 'dd MMM yyyy HH:mm')}">Updated date</small>
+                           th:text="${#temporals.format(page.updatedAt, 'dd MMM yyyy HH:mm')}">
+                        Updated date
+                    </small>
                 </span>
                 <span class="arrow">→</span>
             </a>

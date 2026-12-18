@@ -63,14 +63,16 @@ public class WorkspaceController {
     @GetMapping("/workspaces/{workspaceId}")
     public String showWorkspace(
             @PathVariable Long workspaceId,
+            @RequestParam(defaultValue = "") String q,
             Model model
     ) {
         model.addAttribute(
                 "workspace", workspaceService.findById(workspaceId)
         );
         model.addAttribute(
-                "pages", pageService.findByWorkspaceId(workspaceId)
+                "pages", pageService.searchByWorkspaceId(workspaceId, q)
         );
+        model.addAttribute("query", q);
 
         return "workspace";
     }

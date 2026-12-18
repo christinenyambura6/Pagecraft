@@ -77,6 +77,66 @@ class PageServiceTest {
     }
 
     @Test
+    void searchByWorkspaceIdShouldReturnMatchingPageViews() {
+        when(workspaceRepository.findById(1L))
+                .thenReturn(Optional.of(workspace));
+        when(pageRepository.searchByWorkspaceId(1L, "security"))
+                .thenReturn(List.of(page));
+
+        List<PageView> result =
+                pageService.searchByWorkspaceId(1L, "security");
+
+        assertEquals(1, result.size());
+        assertEquals(10L, result.get(0).id());
+        assertEquals("Introduction to Cybersecurity", result.get(0).title());
+
+        verify(pageRepository).searchByWorkspaceId(1L, "security");
+    }
+
+    @Test
+    void searchByWorkspaceIdShouldTrimQuery() {
+        when(workspaceRepository.findById(1L))
+                .thenReturn(Optional.of(workspace));
+        when(pageRepository.searchByWorkspaceId(1L, "security"))
+                .thenReturn(List.of(page));
+
+        pageService.searchByWorkspaceId(1L, "  security  ");
+
+        verify(pageRepository).searchByWorkspaceId(1L, "security");
+    }
+
+    @Test
+    void searchByWorkspaceIdShouldReturnAllPagesForBlankQuery() {
+        when(workspaceRepository.findById(1L))
+                .thenReturn(Optional.of(workspace));
+        when(pageRepository.findByWorkspaceId(1L))
+                .thenReturn(List.of(page));
+
+        List<PageView> result = pageService.searchByWorkspaceId(1L, "  ");
+
+        assertEquals(1, result.size());
+        assertEquals("Introduction to Cybersecurity", result.get(0).title());
+
+        verify(pageRepository).findByWorkspaceId(1L);
+        verify(pageRepository, never())
+                .searchByWorkspaceId(anyLong(), anyString());
+    }
+
+    @Test
+    void searchByWorkspaceIdShouldThrowWhenWorkspaceDoesNotExist() {
+        when(workspaceRepository.findById(99L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                EntityNotFoundException.class,
+                () -> pageService.searchByWorkspaceId(99L, "security")
+        );
+
+        verify(pageRepository, never())
+                .searchByWorkspaceId(anyLong(), anyString());
+    }
+
+    @Test
     void findByIdShouldReturnPageView() {
         when(pageRepository.findById(10L))
                 .thenReturn(Optional.of(page));

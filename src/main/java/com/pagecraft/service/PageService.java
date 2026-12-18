@@ -37,6 +37,20 @@ public class PageService {
     }
 
     @Transactional(readOnly = true)
+    public List<PageView> searchByWorkspaceId(Long workspaceId, String query) {
+        getWorkspace(workspaceId);
+
+        if (query == null || query.isBlank()) {
+            return findByWorkspaceId(workspaceId);
+        }
+
+        return pageRepository.searchByWorkspaceId(workspaceId, query.trim())
+                .stream()
+                .map(this::toView)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public PageView findById(Long workspaceId, Long pageId) {
         return toView(getPage(workspaceId, pageId));
     }
