@@ -1,31 +1,36 @@
 # Pagecraft
 
-Pagecraft is a collaborative knowledge management application built
-with Java, Spring Boot, Thymeleaf and PostgreSQL.
+Pagecraft is a knowledge management web application built with Java 17, Spring Boot, Thymeleaf, and PostgreSQL. It enables users to organise information into workspaces and manage related pages through a browser-based interface.
 
-## Technology stack
+## Features
+
+- Create, view, edit, and delete workspaces.
+- Create, view, edit, and delete pages within workspaces.
+- Organise related information within dedicated workspaces.
+
+## Technology Stack
 
 - Java 17
 - Spring Boot
-- Maven
 - PostgreSQL
 - Spring Data JPA / Hibernate
 - Flyway
 - Thymeleaf
+- Maven
 - Docker Compose
 - JUnit 5 and Testcontainers
-
-## Project status
-
-Initial project setup.
 
 ## Architecture
 
 The application follows a layered architecture:
 
-- Controllers: HTTP handling and navigation.
-- Services: application rules and business logic.
-- Repositories: database access.
-- Entities: persistence model.
-- DTOs: data exchanged between application layers and views.
-- Templates: server-rendered HTML.
+- **Controllers:** Handle HTTP requests and navigation.
+- **Services:** Implement application rules and business logic.
+- **Repositories:** Manage database access.
+- **Entities:** Represent the persistence model.
+- **DTOs:** Transfer data between application layers and views.
+- **Templates:** Render the user interface using Thymeleaf.
+
+## Project Status
+
+Under development.
