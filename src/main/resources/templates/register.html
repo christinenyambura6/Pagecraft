@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Create an account | Pagecraft</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" th:href="@{/register}">Pagecraft<span>.</span></a>
+    <a class="muted" th:href="@{/login}">Already have an account? Sign in</a>
+</header>
+
+<main class="container narrow auth-container">
+    <section class="hero compact">
+        <p class="eyebrow">YOUR SPACE STARTS HERE</p>
+        <h1>Create your account.</h1>
+        <p class="muted">A personal home for your thoughts, notes and projects.</p>
+    </section>
+
+    <section class="panel">
+        <form th:action="@{/register}"
+              th:object="${registrationForm}" method="post">
+
+            <div class="error" th:if="${#fields.hasGlobalErrors()}">
+                <p th:each="error : ${#fields.globalErrors()}"
+                   th:text="${error}"></p>
+            </div>
+
+            <label for="displayName">Your name</label>
+            <input id="displayName" type="text"
+                   th:field="*{displayName}" autocomplete="name"
+                   maxlength="100" required
+                   placeholder="How should we address you?">
+            <p class="error" th:errors="*{displayName}"></p>
+
+            <label for="email">Email address</label>
+            <input id="email" type="email" th:field="*{email}"
+                   autocomplete="email" maxlength="254" required
+                   placeholder="you@example.com">
+            <p class="error" th:errors="*{email}"></p>
+
+            <label for="password">Password</label>
+            <input id="password" type="password" th:field="*{password}"
+                   autocomplete="new-password" minlength="12"
+                   maxlength="72" required
+                   placeholder="At least 12 characters">
+            <p class="error" th:errors="*{password}"></p>
+            <p class="muted password-hint">
+                Use at least 12 characters. Choose a password you do not use elsewhere.
+            </p>
+
+            <button class="auth-submit" type="submit">Create account</button>
+        </form>
+
+        <p class="auth-footer muted">
+            Already registered?
+            <a th:href="@{/login}">Sign in</a>
+        </p>
+    </section>
+</main>
+</body>
+</html>

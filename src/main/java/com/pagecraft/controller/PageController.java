@@ -1,11 +1,12 @@
 package com.pagecraft.controller;
 
-import com.pagecraft.dto.PageView;
 import com.pagecraft.dto.PageAutosaveRequest;
 import com.pagecraft.dto.PageAutosaveResponse;
+import com.pagecraft.dto.PageView;
 import com.pagecraft.dto.form.PageForm;
 import com.pagecraft.service.PageContentSanitizer;
 import com.pagecraft.service.PageService;
+import com.pagecraft.service.UserService;
 import com.pagecraft.service.WorkspaceService;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
@@ -15,27 +16,34 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.security.Principal;
+
 @Controller
 public class PageController {
 
     private final PageService pageService;
     private final WorkspaceService workspaceService;
+    private final UserService userService;
 
     public PageController(
             PageService pageService,
-            WorkspaceService workspaceService
+            WorkspaceService workspaceService,
+            UserService userService
     ) {
         this.pageService = pageService;
         this.workspaceService = workspaceService;
+        this.userService = userService;
     }
 
     @GetMapping("/workspaces/{workspaceId}/pages/new")
     public String newPage(
             @PathVariable Long workspaceId,
+            Principal principal,
             Model model
     ) {
+        Long ownerId = currentUserId(principal);
         model.addAttribute(
-                "workspace", workspaceService.findById(workspaceId)
+                "workspace", workspaceService.findById(workspaceId, ownerId)
         );
         model.addAttribute("pageForm", new PageForm());
         model.addAttribute("formAction",
@@ -49,13 +57,16 @@ public class PageController {
             @PathVariable Long workspaceId,
             @Valid @ModelAttribute("pageForm") PageForm form,
             BindingResult bindingResult,
+            Principal principal,
             Model model,
             RedirectAttributes redirectAttributes
     ) {
+        Long ownerId = currentUserId(principal);
+
         if (bindingResult.hasErrors()) {
             form.setContent(PageContentSanitizer.sanitize(form.getContent()));
             model.addAttribute(
-                    "workspace", workspaceService.findById(workspaceId)
+                    "workspace", workspaceService.findById(workspaceId, ownerId)
             );
             model.addAttribute("formAction",
                     "/workspaces/" + workspaceId + "/pages");
@@ -63,7 +74,7 @@ public class PageController {
         }
 
         PageView page = pageService.create(
-                workspaceId, form.getTitle(), form.getContent()
+                workspaceId, ownerId, form.getTitle(), form.getContent()
         );
 
         redirectAttributes.addFlashAttribute(
@@ -78,13 +89,15 @@ public class PageController {
     public String showPage(
             @PathVariable Long workspaceId,
             @PathVariable Long pageId,
+            Principal principal,
             Model model
     ) {
+        Long ownerId = currentUserId(principal);
         model.addAttribute(
-                "workspace", workspaceService.findById(workspaceId)
+                "workspace", workspaceService.findById(workspaceId, ownerId)
         );
         model.addAttribute(
-                "page", pageService.findById(workspaceId, pageId)
+                "page", pageService.findById(workspaceId, pageId, ownerId)
         );
 
         return "page-view";
@@ -94,16 +107,18 @@ public class PageController {
     public String editPage(
             @PathVariable Long workspaceId,
             @PathVariable Long pageId,
+            Principal principal,
             Model model
     ) {
-        PageView page = pageService.findById(workspaceId, pageId);
+        Long ownerId = currentUserId(principal);
+        PageView page = pageService.findById(workspaceId, pageId, ownerId);
 
         PageForm form = new PageForm();
         form.setTitle(page.title());
         form.setContent(page.content());
 
         model.addAttribute(
-                "workspace", workspaceService.findById(workspaceId)
+                "workspace", workspaceService.findById(workspaceId, ownerId)
         );
         model.addAttribute("page", page);
         model.addAttribute("pageForm", form);
@@ -119,16 +134,19 @@ public class PageController {
             @PathVariable Long pageId,
             @Valid @ModelAttribute("pageForm") PageForm form,
             BindingResult bindingResult,
+            Principal principal,
             Model model,
             RedirectAttributes redirectAttributes
     ) {
+        Long ownerId = currentUserId(principal);
+
         if (bindingResult.hasErrors()) {
             form.setContent(PageContentSanitizer.sanitize(form.getContent()));
             model.addAttribute(
-                    "workspace", workspaceService.findById(workspaceId)
+                    "workspace", workspaceService.findById(workspaceId, ownerId)
             );
             model.addAttribute(
-                    "page", pageService.findById(workspaceId, pageId)
+                    "page", pageService.findById(workspaceId, pageId, ownerId)
             );
             model.addAttribute("formAction",
                     "/workspaces/" + workspaceId + "/pages/" + pageId);
@@ -136,7 +154,8 @@ public class PageController {
         }
 
         pageService.update(
-                workspaceId, pageId, form.getTitle(), form.getContent()
+                workspaceId, pageId, ownerId,
+                form.getTitle(), form.getContent()
         );
 
         redirectAttributes.addFlashAttribute(
@@ -151,9 +170,12 @@ public class PageController {
     public String deletePage(
             @PathVariable Long workspaceId,
             @PathVariable Long pageId,
+            Principal principal,
             RedirectAttributes redirectAttributes
     ) {
-        pageService.delete(workspaceId, pageId);
+        pageService.delete(
+                workspaceId, pageId, currentUserId(principal)
+        );
         redirectAttributes.addFlashAttribute(
                 "successMessage", "Page deleted successfully."
         );
@@ -168,10 +190,12 @@ public class PageController {
     @ResponseBody
     public PageAutosaveResponse autosaveNewPage(
             @PathVariable Long workspaceId,
-            @Valid @RequestBody PageAutosaveRequest request
+            @Valid @RequestBody PageAutosaveRequest request,
+            Principal principal
     ) {
         PageView page = pageService.create(
-                workspaceId, request.title(), request.content()
+                workspaceId, currentUserId(principal),
+                request.title(), request.content()
         );
 
         return new PageAutosaveResponse(page.id());
@@ -185,13 +209,18 @@ public class PageController {
     public PageAutosaveResponse autosaveExistingPage(
             @PathVariable Long workspaceId,
             @PathVariable Long pageId,
-            @Valid @RequestBody PageAutosaveRequest request
+            @Valid @RequestBody PageAutosaveRequest request,
+            Principal principal
     ) {
         PageView page = pageService.update(
-                workspaceId, pageId, request.title(), request.content()
+                workspaceId, pageId, currentUserId(principal),
+                request.title(), request.content()
         );
 
         return new PageAutosaveResponse(page.id());
     }
 
+    private Long currentUserId(Principal principal) {
+        return userService.getRequiredUserIdByEmail(principal.getName());
+    }
 }

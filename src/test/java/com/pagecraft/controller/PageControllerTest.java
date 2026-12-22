@@ -1,41 +1,61 @@
 package com.pagecraft.controller;
 
+import com.pagecraft.security.SecurityConfig;
 import com.pagecraft.dto.PageView;
 import com.pagecraft.dto.WorkspaceView;
 import com.pagecraft.dto.form.PageForm;
 import com.pagecraft.service.PageService;
+import com.pagecraft.service.UserService;
 import com.pagecraft.service.WorkspaceService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(PageController.class)
+@Import(SecurityConfig.class)
+@WithMockUser(username = "owner@example.com")
 class PageControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private PageService pageService;
 
-    @MockBean
+    @MockitoBean
     private WorkspaceService workspaceService;
+
+    @MockitoBean
+    private UserService userService;
+
+    private static final Long OWNER_ID = 1L;
+
+    @BeforeEach
+    void setUp() {
+        when(userService.getRequiredUserIdByEmail("owner@example.com"))
+                .thenReturn(OWNER_ID);
+    }
 
     private WorkspaceView workspace() {
         return new WorkspaceView(
                 1L,
                 "Cybersecurity",
                 "Security learning notes",
-                1L,
+                OWNER_ID,
                 Instant.EPOCH,
                 Instant.EPOCH
         );
@@ -54,7 +74,8 @@ class PageControllerTest {
 
     @Test
     void newPageShouldDisplayPageForm() throws Exception {
-        when(workspaceService.findById(1L)).thenReturn(workspace());
+        when(workspaceService.findById(1L, OWNER_ID))
+                .thenReturn(workspace());
 
         mockMvc.perform(get("/workspaces/1/pages/new"))
                 .andExpect(status().isOk())
@@ -65,19 +86,19 @@ class PageControllerTest {
                         "formAction", "/workspaces/1/pages"
                 ));
 
-        verify(workspaceService).findById(1L);
+        verify(workspaceService).findById(1L, OWNER_ID);
     }
 
     @Test
     void createPageShouldRedirectAfterSuccessfulCreation()
             throws Exception {
         when(pageService.create(
-                1L,
-                "Introduction to Cybersecurity",
-                "Learning notes"
+                1L, OWNER_ID,
+                "Introduction to Cybersecurity", "Learning notes"
         )).thenReturn(page());
 
         mockMvc.perform(post("/workspaces/1/pages")
+                        .with(csrf())
                         .param("title", "Introduction to Cybersecurity")
                         .param("content", "Learning notes"))
                 .andExpect(status().is3xxRedirection())
@@ -88,18 +109,19 @@ class PageControllerTest {
                 ));
 
         verify(pageService).create(
-                1L,
-                "Introduction to Cybersecurity",
-                "Learning notes"
+                1L, OWNER_ID,
+                "Introduction to Cybersecurity", "Learning notes"
         );
     }
 
     @Test
     void createPageShouldReturnFormWhenTitleIsBlank()
             throws Exception {
-        when(workspaceService.findById(1L)).thenReturn(workspace());
+        when(workspaceService.findById(1L, OWNER_ID))
+                .thenReturn(workspace());
 
         mockMvc.perform(post("/workspaces/1/pages")
+                        .with(csrf())
                         .param("title", " ")
                         .param("content", "Learning notes"))
                 .andExpect(status().isOk())
@@ -111,14 +133,16 @@ class PageControllerTest {
                 ));
 
         verify(pageService, never()).create(
-                anyLong(), anyString(), anyString()
+                anyLong(), anyLong(), anyString(), anyString()
         );
     }
 
     @Test
     void showPageShouldDisplayWorkspaceAndPage() throws Exception {
-        when(workspaceService.findById(1L)).thenReturn(workspace());
-        when(pageService.findById(1L, 10L)).thenReturn(page());
+        when(workspaceService.findById(1L, OWNER_ID))
+                .thenReturn(workspace());
+        when(pageService.findById(1L, 10L, OWNER_ID))
+                .thenReturn(page());
 
         mockMvc.perform(get("/workspaces/1/pages/10"))
                 .andExpect(status().isOk())
@@ -126,15 +150,17 @@ class PageControllerTest {
                 .andExpect(model().attributeExists("workspace"))
                 .andExpect(model().attributeExists("page"));
 
-        verify(workspaceService).findById(1L);
-        verify(pageService).findById(1L, 10L);
+        verify(workspaceService).findById(1L, OWNER_ID);
+        verify(pageService).findById(1L, 10L, OWNER_ID);
     }
 
     @Test
     void editPageShouldPopulateFormWithExistingPageData()
             throws Exception {
-        when(pageService.findById(1L, 10L)).thenReturn(page());
-        when(workspaceService.findById(1L)).thenReturn(workspace());
+        when(pageService.findById(1L, 10L, OWNER_ID))
+                .thenReturn(page());
+        when(workspaceService.findById(1L, OWNER_ID))
+                .thenReturn(workspace());
 
         mockMvc.perform(get("/workspaces/1/pages/10/edit"))
                 .andExpect(status().isOk())
@@ -156,13 +182,14 @@ class PageControllerTest {
                     assertEquals("Learning notes", form.getContent());
                 });
 
-        verify(pageService).findById(1L, 10L);
+        verify(pageService).findById(1L, 10L, OWNER_ID);
     }
 
     @Test
     void updatePageShouldRedirectAfterSuccessfulUpdate()
             throws Exception {
         mockMvc.perform(post("/workspaces/1/pages/10")
+                        .with(csrf())
                         .param("title", "Updated title")
                         .param("content", "Updated content"))
                 .andExpect(status().is3xxRedirection())
@@ -173,17 +200,20 @@ class PageControllerTest {
                 ));
 
         verify(pageService).update(
-                1L, 10L, "Updated title", "Updated content"
+                1L, 10L, OWNER_ID, "Updated title", "Updated content"
         );
     }
 
     @Test
     void updatePageShouldReturnFormWhenTitleIsBlank()
             throws Exception {
-        when(workspaceService.findById(1L)).thenReturn(workspace());
-        when(pageService.findById(1L, 10L)).thenReturn(page());
+        when(workspaceService.findById(1L, OWNER_ID))
+                .thenReturn(workspace());
+        when(pageService.findById(1L, 10L, OWNER_ID))
+                .thenReturn(page());
 
         mockMvc.perform(post("/workspaces/1/pages/10")
+                        .with(csrf())
                         .param("title", " ")
                         .param("content", "Updated content"))
                 .andExpect(status().isOk())
@@ -196,13 +226,14 @@ class PageControllerTest {
                 ));
 
         verify(pageService, never()).update(
-                anyLong(), anyLong(), anyString(), anyString()
+                anyLong(), anyLong(), anyLong(), anyString(), anyString()
         );
     }
 
     @Test
     void deletePageShouldRedirectToWorkspace() throws Exception {
-        mockMvc.perform(post("/workspaces/1/pages/10/delete"))
+        mockMvc.perform(post("/workspaces/1/pages/10/delete")
+                        .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/workspaces/1"))
                 .andExpect(flash().attribute(
@@ -210,19 +241,18 @@ class PageControllerTest {
                         "Page deleted successfully."
                 ));
 
-        verify(pageService).delete(1L, 10L);
+        verify(pageService).delete(1L, 10L, OWNER_ID);
     }
 
     @Test
     void autosaveNewPageShouldCreatePageAndReturnPageId()
             throws Exception {
         when(pageService.create(
-                1L,
-                "Autosaved page",
-                "<p>My notes</p>"
+                1L, OWNER_ID, "Autosaved page", "<p>My notes</p>"
         )).thenReturn(page());
 
         mockMvc.perform(post("/workspaces/1/pages/autosave")
+                        .with(csrf())
                         .contentType("application/json")
                         .content("""
                                 {
@@ -237,7 +267,7 @@ class PageControllerTest {
                 .andExpect(jsonPath("$.pageId").value(10));
 
         verify(pageService).create(
-                1L, "Autosaved page", "<p>My notes</p>"
+                1L, OWNER_ID, "Autosaved page", "<p>My notes</p>"
         );
     }
 
@@ -245,13 +275,12 @@ class PageControllerTest {
     void autosaveExistingPageShouldUpdatePageAndReturnPageId()
             throws Exception {
         when(pageService.update(
-                1L,
-                10L,
-                "Updated notes",
-                "<p>Latest content</p>"
+                1L, 10L, OWNER_ID,
+                "Updated notes", "<p>Latest content</p>"
         )).thenReturn(page());
 
         mockMvc.perform(post("/workspaces/1/pages/10/autosave")
+                        .with(csrf())
                         .contentType("application/json")
                         .content("""
                                 {
@@ -263,7 +292,8 @@ class PageControllerTest {
                 .andExpect(jsonPath("$.pageId").value(10));
 
         verify(pageService).update(
-                1L, 10L, "Updated notes", "<p>Latest content</p>"
+                1L, 10L, OWNER_ID,
+                "Updated notes", "<p>Latest content</p>"
         );
     }
 
@@ -271,6 +301,7 @@ class PageControllerTest {
     void autosaveNewPageShouldRejectBlankTitle()
             throws Exception {
         mockMvc.perform(post("/workspaces/1/pages/autosave")
+                        .with(csrf())
                         .contentType("application/json")
                         .content("""
                                 {
@@ -281,7 +312,7 @@ class PageControllerTest {
                 .andExpect(status().isBadRequest());
 
         verify(pageService, never()).create(
-                anyLong(), anyString(), anyString()
+                anyLong(), anyLong(), anyString(), anyString()
         );
     }
 
@@ -297,13 +328,13 @@ class PageControllerTest {
                 """.formatted(longTitle);
 
         mockMvc.perform(post("/workspaces/1/pages/autosave")
+                        .with(csrf())
                         .contentType("application/json")
                         .content(request))
                 .andExpect(status().isBadRequest());
 
         verify(pageService, never()).create(
-                anyLong(), anyString(), anyString()
+                anyLong(), anyLong(), anyString(), anyString()
         );
     }
-
 }

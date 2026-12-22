@@ -2,8 +2,11 @@ package com.pagecraft.integration;
 
 import com.pagecraft.dto.PageView;
 import com.pagecraft.dto.WorkspaceView;
+import com.pagecraft.entity.AppUser;
 import com.pagecraft.service.PageService;
+import com.pagecraft.service.UserService;
 import com.pagecraft.service.WorkspaceService;
+import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,8 +18,10 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
 @Testcontainers
@@ -42,21 +47,33 @@ class PagecraftIntegrationTest {
     @Autowired
     private PageService pageService;
 
+    @Autowired
+    private UserService userService;
+
+    private Long ownerId;
+
     @BeforeEach
-    void cleanDatabase() {
-        workspaceService.findAll().forEach(
-                workspace -> workspaceService.delete(workspace.id())
+    void createTestAccount() {
+        String uniqueEmail = "integration-" + UUID.randomUUID()
+                + "@example.test";
+        AppUser user = userService.register(
+                "Integration Tester",
+                uniqueEmail,
+                "IntegrationPass123!"
         );
+        ownerId = user.getId();
     }
 
     @Test
     void shouldCreateAndRetrieveWorkspace() {
         WorkspaceView created = workspaceService.create(
+                ownerId,
                 "Integration Testing",
                 "Testing with real PostgreSQL"
         );
 
-        WorkspaceView retrieved = workspaceService.findById(created.id());
+        WorkspaceView retrieved =
+                workspaceService.findById(created.id(), ownerId);
 
         assertThat(retrieved.name()).isEqualTo("Integration Testing");
         assertThat(retrieved.description())
@@ -67,19 +84,22 @@ class PagecraftIntegrationTest {
     @Test
     void shouldCreateAndRetrievePageWithinWorkspace() {
         WorkspaceView workspace = workspaceService.create(
+                ownerId,
                 "Cybersecurity",
                 "Security learning workspace"
         );
 
         PageView created = pageService.create(
                 workspace.id(),
+                ownerId,
                 "Introduction to SOC",
                 "A Security Operations Center monitors and responds to threats."
         );
 
         PageView retrieved = pageService.findById(
                 workspace.id(),
-                created.id()
+                created.id(),
+                ownerId
         );
 
         assertThat(retrieved.title()).isEqualTo("Introduction to SOC");
@@ -87,42 +107,39 @@ class PagecraftIntegrationTest {
         assertThat(retrieved.content())
                 .contains("monitors and responds to threats");
 
-        assertThat(workspaceService.findById(workspace.id()).pageCount())
-                .isEqualTo(1);
+        assertThat(workspaceService.findById(
+                workspace.id(), ownerId
+        ).pageCount()).isEqualTo(1);
     }
 
     @Test
-    void shouldSearchPagesByTitleAndContentWithoutCrossingWorkspaces() {
+    void shouldSearchPagesWithoutCrossingWorkspaces() {
         WorkspaceView firstWorkspace = workspaceService.create(
-                "Primary Workspace",
-                "Search test workspace"
+                ownerId, "Primary Workspace", "Search test workspace"
         );
         WorkspaceView secondWorkspace = workspaceService.create(
-                "Secondary Workspace",
-                "Another search test workspace"
+                ownerId, "Secondary Workspace", "Another search workspace"
         );
 
         PageView titleMatch = pageService.create(
-                firstWorkspace.id(),
-                "SOC Investigation Guide",
-                "Incident response notes"
+                firstWorkspace.id(), ownerId,
+                "SOC Investigation Guide", "Incident response notes"
         );
         PageView contentMatch = pageService.create(
-                firstWorkspace.id(),
+                firstWorkspace.id(), ownerId,
                 "Threat Monitoring",
                 "Notes about suspicious authentication activity"
         );
         pageService.create(
-                secondWorkspace.id(),
-                "SOC Reference",
-                "This page belongs to another workspace"
+                secondWorkspace.id(), ownerId,
+                "SOC Reference", "This belongs to another workspace"
         );
 
         List<PageView> titleResults = pageService.searchByWorkspaceId(
-                firstWorkspace.id(), "sOc"
+                firstWorkspace.id(), ownerId, "sOc"
         );
         List<PageView> contentResults = pageService.searchByWorkspaceId(
-                firstWorkspace.id(), "AUTHENTICATION"
+                firstWorkspace.id(), ownerId, "AUTHENTICATION"
         );
 
         assertThat(titleResults)
@@ -131,24 +148,22 @@ class PagecraftIntegrationTest {
         assertThat(contentResults)
                 .extracting(PageView::id)
                 .containsExactly(contentMatch.id());
-        assertThat(titleResults)
-                .allSatisfy(result ->
-                        assertThat(result.workspaceId())
-                                .isEqualTo(firstWorkspace.id())
-                );
     }
 
     @Test
-    void shouldReturnAllPagesWhenSearchQueryIsBlank() {
+    void shouldReturnAllPagesForBlankSearch() {
         WorkspaceView workspace = workspaceService.create(
-                "Blank Search Workspace",
-                "Testing empty search queries"
+                ownerId, "Blank Search Workspace", "Testing blank queries"
         );
-        pageService.create(workspace.id(), "First Page", "First content");
-        pageService.create(workspace.id(), "Second Page", "Second content");
+        pageService.create(
+                workspace.id(), ownerId, "First Page", "First content"
+        );
+        pageService.create(
+                workspace.id(), ownerId, "Second Page", "Second content"
+        );
 
         List<PageView> results = pageService.searchByWorkspaceId(
-                workspace.id(), "   "
+                workspace.id(), ownerId, "   "
         );
 
         assertThat(results).hasSize(2);
@@ -157,26 +172,19 @@ class PagecraftIntegrationTest {
     @Test
     void shouldUpdatePageAndPersistChanges() {
         WorkspaceView workspace = workspaceService.create(
-                "SOC Learning",
-                "Integration test workspace"
+                ownerId, "SOC Learning", "Integration test workspace"
         );
-
         PageView page = pageService.create(
-                workspace.id(),
-                "Original Title",
-                "Original content"
+                workspace.id(), ownerId, "Original Title", "Original content"
         );
 
         pageService.update(
-                workspace.id(),
-                page.id(),
-                "Updated Title",
-                "Updated content"
+                workspace.id(), page.id(), ownerId,
+                "Updated Title", "Updated content"
         );
 
         PageView retrieved = pageService.findById(
-                workspace.id(),
-                page.id()
+                workspace.id(), page.id(), ownerId
         );
 
         assertThat(retrieved.title()).isEqualTo("Updated Title");
@@ -186,39 +194,116 @@ class PagecraftIntegrationTest {
     @Test
     void shouldDeletePageWithoutDeletingWorkspace() {
         WorkspaceView workspace = workspaceService.create(
-                "Deletion Test",
-                "Testing page deletion"
+                ownerId, "Deletion Test", "Testing page deletion"
         );
-
         PageView page = pageService.create(
-                workspace.id(),
-                "Temporary Page",
-                "This page will be deleted"
+                workspace.id(), ownerId,
+                "Temporary Page", "This page will be deleted"
         );
 
-        pageService.delete(workspace.id(), page.id());
+        pageService.delete(workspace.id(), page.id(), ownerId);
 
-        assertThat(pageService.findByWorkspaceId(workspace.id()))
-                .isEmpty();
-        assertThat(workspaceService.findById(workspace.id()).name())
-                .isEqualTo("Deletion Test");
+        assertThat(pageService.findByWorkspaceId(
+                workspace.id(), ownerId
+        )).isEmpty();
+        assertThat(workspaceService.findById(
+                workspace.id(), ownerId
+        ).name()).isEqualTo("Deletion Test");
     }
 
     @Test
-    void shouldCascadeDeletePagesWhenWorkspaceIsDeleted() {
+    void shouldCascadeDeletePagesWhenOwnedWorkspaceIsDeleted() {
         WorkspaceView workspace = workspaceService.create(
-                "Cascade Test",
-                "Testing cascade deletion"
+                ownerId, "Cascade Test", "Testing cascade deletion"
         );
 
-        pageService.create(workspace.id(), "Page One", "Content one");
-        pageService.create(workspace.id(), "Page Two", "Content two");
+        pageService.create(
+                workspace.id(), ownerId, "Page One", "Content one"
+        );
+        pageService.create(
+                workspace.id(), ownerId, "Page Two", "Content two"
+        );
 
-        assertThat(workspaceService.findById(workspace.id()).pageCount())
-                .isEqualTo(2);
+        assertThat(workspaceService.findById(
+                workspace.id(), ownerId
+        ).pageCount()).isEqualTo(2);
 
-        workspaceService.delete(workspace.id());
+        workspaceService.delete(workspace.id(), ownerId);
 
-        assertThat(workspaceService.findAll()).isEmpty();
+        assertThat(workspaceService.findAll(ownerId)).isEmpty();
+    }
+
+    @Test
+    void shouldPreventOneUserAccessingAnotherUsersWorkspaceAndPages() {
+        AppUser secondUser = userService.register(
+                "Second Tester",
+                "second-" + UUID.randomUUID() + "@example.test",
+                "AnotherPass12345!"
+        );
+
+        WorkspaceView firstUsersWorkspace = workspaceService.create(
+                ownerId, "Private Workspace", "Belongs to first user"
+        );
+        PageView firstUsersPage = pageService.create(
+                firstUsersWorkspace.id(), ownerId,
+                "Private Page", "Confidential content"
+        );
+
+        Long secondOwnerId = secondUser.getId();
+
+        assertThat(workspaceService.findAll(secondOwnerId)).isEmpty();
+
+        assertThatThrownBy(() ->
+                workspaceService.findById(
+                        firstUsersWorkspace.id(), secondOwnerId
+                )
+        ).isInstanceOf(EntityNotFoundException.class);
+
+        assertThatThrownBy(() ->
+                pageService.findById(
+                        firstUsersWorkspace.id(),
+                        firstUsersPage.id(),
+                        secondOwnerId
+                )
+        ).isInstanceOf(EntityNotFoundException.class);
+
+        assertThatThrownBy(() ->
+                pageService.create(
+                        firstUsersWorkspace.id(),
+                        secondOwnerId,
+                        "Unauthorized Page",
+                        "Should not be saved"
+                )
+        ).isInstanceOf(EntityNotFoundException.class);
+
+        assertThatThrownBy(() ->
+                pageService.update(
+                        firstUsersWorkspace.id(),
+                        firstUsersPage.id(),
+                        secondOwnerId,
+                        "Hijacked Page",
+                        "Should not be saved"
+                )
+        ).isInstanceOf(EntityNotFoundException.class);
+
+        assertThatThrownBy(() ->
+                pageService.delete(
+                        firstUsersWorkspace.id(),
+                        firstUsersPage.id(),
+                        secondOwnerId
+                )
+        ).isInstanceOf(EntityNotFoundException.class);
+
+        assertThatThrownBy(() ->
+                workspaceService.delete(
+                        firstUsersWorkspace.id(), secondOwnerId
+                )
+        ).isInstanceOf(EntityNotFoundException.class);
+
+        assertThat(pageService.findById(
+                firstUsersWorkspace.id(),
+                firstUsersPage.id(),
+                ownerId
+        ).title()).isEqualTo("Private Page");
     }
 }

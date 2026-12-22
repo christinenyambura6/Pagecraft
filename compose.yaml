@@ -29,6 +29,8 @@ services:
       DB_NAME: ${DB_NAME:?DB_NAME is required}
       DB_USERNAME: ${DB_USERNAME:?DB_USERNAME is required}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      PAGECRAFT_BOOTSTRAP_EMAIL: ${PAGECRAFT_BOOTSTRAP_EMAIL:-}
+      PAGECRAFT_BOOTSTRAP_PASSWORD: ${PAGECRAFT_BOOTSTRAP_PASSWORD:-}
     ports:
       - "8080:8080"
     depends_on:

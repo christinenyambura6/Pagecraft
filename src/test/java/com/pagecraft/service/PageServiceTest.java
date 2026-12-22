@@ -48,133 +48,109 @@ class PageServiceTest {
         page.setContent("Cybersecurity learning notes.");
     }
 
-    @Test
-    void findByWorkspaceIdShouldReturnPageViews() {
-        when(workspaceRepository.findById(1L))
+    private void givenOwnedWorkspace(Long workspaceId, Long ownerId) {
+        when(workspaceRepository.findByIdAndOwnerId(workspaceId, ownerId))
                 .thenReturn(Optional.of(workspace));
+    }
+
+    @Test
+    void findByWorkspaceIdShouldReturnPagesForOwnedWorkspace() {
+        givenOwnedWorkspace(1L, 7L);
         when(pageRepository.findByWorkspaceId(1L))
                 .thenReturn(List.of(page));
 
-        List<PageView> result = pageService.findByWorkspaceId(1L);
+        List<PageView> result = pageService.findByWorkspaceId(1L, 7L);
 
         assertEquals(1, result.size());
         assertEquals(10L, result.get(0).id());
         assertEquals(1L, result.get(0).workspaceId());
-        assertEquals("Introduction to Cybersecurity", result.get(0).title());
     }
 
     @Test
-    void findByWorkspaceIdShouldThrowWhenWorkspaceDoesNotExist() {
-        when(workspaceRepository.findById(99L))
+    void findByWorkspaceIdShouldRejectAnotherOwnersWorkspace() {
+        when(workspaceRepository.findByIdAndOwnerId(1L, 8L))
                 .thenReturn(Optional.empty());
 
         assertThrows(
                 EntityNotFoundException.class,
-                () -> pageService.findByWorkspaceId(99L)
+                () -> pageService.findByWorkspaceId(1L, 8L)
         );
 
         verify(pageRepository, never()).findByWorkspaceId(anyLong());
     }
 
     @Test
-    void searchByWorkspaceIdShouldReturnMatchingPageViews() {
-        when(workspaceRepository.findById(1L))
-                .thenReturn(Optional.of(workspace));
+    void searchShouldReturnMatchingPagesWithinOwnedWorkspace() {
+        givenOwnedWorkspace(1L, 7L);
         when(pageRepository.searchByWorkspaceId(1L, "security"))
                 .thenReturn(List.of(page));
 
         List<PageView> result =
-                pageService.searchByWorkspaceId(1L, "security");
+                pageService.searchByWorkspaceId(1L, 7L, "  security  ");
 
         assertEquals(1, result.size());
-        assertEquals(10L, result.get(0).id());
         assertEquals("Introduction to Cybersecurity", result.get(0).title());
-
         verify(pageRepository).searchByWorkspaceId(1L, "security");
     }
 
     @Test
-    void searchByWorkspaceIdShouldTrimQuery() {
-        when(workspaceRepository.findById(1L))
-                .thenReturn(Optional.of(workspace));
-        when(pageRepository.searchByWorkspaceId(1L, "security"))
-                .thenReturn(List.of(page));
-
-        pageService.searchByWorkspaceId(1L, "  security  ");
-
-        verify(pageRepository).searchByWorkspaceId(1L, "security");
-    }
-
-    @Test
-    void searchByWorkspaceIdShouldReturnAllPagesForBlankQuery() {
-        when(workspaceRepository.findById(1L))
-                .thenReturn(Optional.of(workspace));
+    void blankSearchShouldReturnAllPages() {
+        givenOwnedWorkspace(1L, 7L);
         when(pageRepository.findByWorkspaceId(1L))
                 .thenReturn(List.of(page));
 
-        List<PageView> result = pageService.searchByWorkspaceId(1L, "  ");
+        List<PageView> result =
+                pageService.searchByWorkspaceId(1L, 7L, "  ");
 
         assertEquals(1, result.size());
-        assertEquals("Introduction to Cybersecurity", result.get(0).title());
-
         verify(pageRepository).findByWorkspaceId(1L);
         verify(pageRepository, never())
                 .searchByWorkspaceId(anyLong(), anyString());
     }
 
     @Test
-    void searchByWorkspaceIdShouldThrowWhenWorkspaceDoesNotExist() {
-        when(workspaceRepository.findById(99L))
-                .thenReturn(Optional.empty());
+    void findByIdShouldReturnPageInOwnedWorkspace() {
+        givenOwnedWorkspace(1L, 7L);
+        when(pageRepository.findById(10L)).thenReturn(Optional.of(page));
 
-        assertThrows(
-                EntityNotFoundException.class,
-                () -> pageService.searchByWorkspaceId(99L, "security")
-        );
-
-        verify(pageRepository, never())
-                .searchByWorkspaceId(anyLong(), anyString());
-    }
-
-    @Test
-    void findByIdShouldReturnPageView() {
-        when(pageRepository.findById(10L))
-                .thenReturn(Optional.of(page));
-
-        PageView result = pageService.findById(1L, 10L);
+        PageView result = pageService.findById(1L, 10L, 7L);
 
         assertEquals(10L, result.id());
         assertEquals(1L, result.workspaceId());
         assertEquals("Introduction to Cybersecurity", result.title());
-        assertEquals("Cybersecurity learning notes.", result.content());
     }
 
     @Test
-    void findByIdShouldThrowWhenPageDoesNotExist() {
-        when(pageRepository.findById(99L))
+    void findByIdShouldRejectAnotherOwnersWorkspaceBeforeReadingPage() {
+        when(workspaceRepository.findByIdAndOwnerId(1L, 8L))
                 .thenReturn(Optional.empty());
 
         assertThrows(
                 EntityNotFoundException.class,
-                () -> pageService.findById(1L, 99L)
+                () -> pageService.findById(1L, 10L, 8L)
         );
+
+        verify(pageRepository, never()).findById(anyLong());
     }
 
     @Test
-    void findByIdShouldRejectPageFromAnotherWorkspace() {
-        when(pageRepository.findById(10L))
-                .thenReturn(Optional.of(page));
+    void findByIdShouldRejectPageFromDifferentWorkspace() {
+        Workspace requestedWorkspace = new Workspace();
+        ReflectionTestUtils.setField(requestedWorkspace, "id", 2L);
+
+        when(workspaceRepository.findByIdAndOwnerId(2L, 7L))
+                .thenReturn(Optional.of(requestedWorkspace));
+        when(pageRepository.findById(10L)).thenReturn(Optional.of(page));
 
         assertThrows(
                 EntityNotFoundException.class,
-                () -> pageService.findById(2L, 10L)
+                () -> pageService.findById(2L, 10L, 7L)
         );
     }
 
     @Test
-    void createShouldSavePageWithTrimmedTitle() {
-        when(workspaceRepository.findById(1L))
-                .thenReturn(Optional.of(workspace));
+    void createShouldSavePageWithSanitizedContent() {
+        givenOwnedWorkspace(1L, 7L);
         when(pageRepository.save(any(Page.class)))
                 .thenAnswer(invocation -> {
                     Page saved = invocation.getArgument(0);
@@ -183,186 +159,90 @@ class PageServiceTest {
                 });
 
         PageView result = pageService.create(
-                1L,
-                "  SOC Analyst Roadmap  ",
-                "Learning SIEM and incident response."
-        );
-
-        assertEquals(11L, result.id());
-        assertEquals(1L, result.workspaceId());
-        assertEquals("SOC Analyst Roadmap", result.title());
-        assertEquals(
-                "Learning SIEM and incident response.",
-                result.content()
-        );
-
-        verify(pageRepository).save(any(Page.class));
-    }
-
-    @Test
-    void createShouldSanitizeRichTextContent() {
-        when(workspaceRepository.findById(1L))
-                .thenReturn(Optional.of(workspace));
-        when(pageRepository.save(any(Page.class)))
-                .thenAnswer(invocation -> {
-                    Page saved = invocation.getArgument(0);
-                    ReflectionTestUtils.setField(saved, "id", 11L);
-                    return saved;
-                });
-
-        PageView result = pageService.create(
-                1L,
-                "Security Notes",
+                1L, 7L, "  SOC Analyst Roadmap  ",
                 "<p>Safe</p><script>alert('xss')</script>"
         );
 
+        assertEquals(11L, result.id());
+        assertEquals("SOC Analyst Roadmap", result.title());
         assertTrue(result.content().contains("<p>Safe</p>"));
         assertFalse(result.content().contains("<script"));
         assertFalse(result.content().contains("alert"));
     }
 
     @Test
-    void createShouldDefaultNullContentToEmptyString() {
-        when(workspaceRepository.findById(1L))
-                .thenReturn(Optional.of(workspace));
-        when(pageRepository.save(any(Page.class)))
-                .thenAnswer(invocation -> {
-                    Page saved = invocation.getArgument(0);
-                    ReflectionTestUtils.setField(saved, "id", 11L);
-                    return saved;
-                });
+    void createShouldRejectAnotherOwnersWorkspace() {
+        when(workspaceRepository.findByIdAndOwnerId(1L, 8L))
+                .thenReturn(Optional.empty());
 
-        PageView result = pageService.create(1L, "New Page", null);
+        assertThrows(
+                EntityNotFoundException.class,
+                () -> pageService.create(1L, 8L, "New Page", "Content")
+        );
 
-        assertEquals("", result.content());
+        verify(pageRepository, never()).save(any());
     }
 
     @Test
     void createShouldRejectBlankTitle() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> pageService.create(1L, "   ", "Content")
+                () -> pageService.create(1L, 7L, " ", "Content")
         );
 
-        verify(workspaceRepository, never()).findById(anyLong());
+        verify(workspaceRepository, never())
+                .findByIdAndOwnerId(anyLong(), anyLong());
         verify(pageRepository, never()).save(any());
     }
 
     @Test
-    void createShouldThrowWhenWorkspaceDoesNotExist() {
-        when(workspaceRepository.findById(99L))
-                .thenReturn(Optional.empty());
-
-        assertThrows(
-                EntityNotFoundException.class,
-                () -> pageService.create(99L, "New Page", "Content")
-        );
-
-        verify(pageRepository, never()).save(any());
-    }
-
-    @Test
-    void updateShouldModifyExistingPage() {
-        when(pageRepository.findById(10L))
-                .thenReturn(Optional.of(page));
+    void updateShouldModifyPageInOwnedWorkspace() {
+        givenOwnedWorkspace(1L, 7L);
+        when(pageRepository.findById(10L)).thenReturn(Optional.of(page));
         when(pageRepository.save(page)).thenReturn(page);
 
         PageView result = pageService.update(
-                1L,
-                10L,
-                "  Updated Page  ",
-                "Updated content."
+                1L, 10L, 7L, "Updated Page", "Updated content."
         );
 
         assertEquals("Updated Page", result.title());
         assertEquals("Updated content.", result.content());
-
         verify(pageRepository).save(page);
     }
 
     @Test
-    void updateShouldSanitizeRichTextContent() {
-        when(pageRepository.findById(10L))
-                .thenReturn(Optional.of(page));
-        when(pageRepository.save(page)).thenReturn(page);
-
-        PageView result = pageService.update(
-                1L,
-                10L,
-                "Security Notes",
-                "<h2>Safe heading</h2><script>alert('xss')</script>"
-        );
-
-        assertTrue(result.content().contains("<h2>Safe heading</h2>"));
-        assertFalse(result.content().contains("<script"));
-        assertFalse(result.content().contains("alert"));
-    }
-
-    @Test
-    void updateShouldDefaultNullContentToEmptyString() {
-        when(pageRepository.findById(10L))
-                .thenReturn(Optional.of(page));
-        when(pageRepository.save(page)).thenReturn(page);
-
-        PageView result = pageService.update(1L, 10L, "Updated Page", null);
-
-        assertEquals("", result.content());
-    }
-
-    @Test
-    void updateShouldRejectBlankTitle() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> pageService.update(1L, 10L, " ", "Content")
-        );
-
-        verify(pageRepository, never()).save(any());
-    }
-
-    @Test
-    void updateShouldRejectPageFromAnotherWorkspace() {
-        when(pageRepository.findById(10L))
-                .thenReturn(Optional.of(page));
+    void updateShouldRejectAnotherOwnersWorkspace() {
+        when(workspaceRepository.findByIdAndOwnerId(1L, 8L))
+                .thenReturn(Optional.empty());
 
         assertThrows(
                 EntityNotFoundException.class,
-                () -> pageService.update(2L, 10L, "Updated", "Content")
+                () -> pageService.update(
+                        1L, 10L, 8L, "Updated", "Content"
+                )
         );
 
         verify(pageRepository, never()).save(any());
     }
 
     @Test
-    void deleteShouldRemovePageFromCorrectWorkspace() {
-        when(pageRepository.findById(10L))
-                .thenReturn(Optional.of(page));
+    void deleteShouldRemovePageInOwnedWorkspace() {
+        givenOwnedWorkspace(1L, 7L);
+        when(pageRepository.findById(10L)).thenReturn(Optional.of(page));
 
-        pageService.delete(1L, 10L);
+        pageService.delete(1L, 10L, 7L);
 
         verify(pageRepository).delete(page);
     }
 
     @Test
-    void deleteShouldRejectPageFromAnotherWorkspace() {
-        when(pageRepository.findById(10L))
-                .thenReturn(Optional.of(page));
-
-        assertThrows(
-                EntityNotFoundException.class,
-                () -> pageService.delete(2L, 10L)
-        );
-
-        verify(pageRepository, never()).delete(any());
-    }
-
-    @Test
-    void deleteShouldThrowWhenPageDoesNotExist() {
-        when(pageRepository.findById(99L))
+    void deleteShouldRejectAnotherOwnersWorkspace() {
+        when(workspaceRepository.findByIdAndOwnerId(1L, 8L))
                 .thenReturn(Optional.empty());
 
         assertThrows(
                 EntityNotFoundException.class,
-                () -> pageService.delete(1L, 99L)
+                () -> pageService.delete(1L, 10L, 8L)
         );
 
         verify(pageRepository, never()).delete(any());

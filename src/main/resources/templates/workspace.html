@@ -9,7 +9,12 @@
 <body>
 <header class="topbar">
     <a class="brand" th:href="@{/}">Pagecraft<span>.</span></a>
-    <a class="muted" th:href="@{/}">All workspaces</a>
+    <div class="topbar-actions">
+        <a class="muted" th:href="@{/}">All workspaces</a>
+        <form th:action="@{/logout}" method="post">
+            <button class="button secondary" type="submit">Sign out</button>
+        </form>
+    </div>
 </header>
 
 <main class="container">

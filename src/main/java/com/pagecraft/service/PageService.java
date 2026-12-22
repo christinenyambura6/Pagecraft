@@ -27,96 +27,83 @@ public class PageService {
     }
 
     @Transactional(readOnly = true)
-    public List<PageView> findByWorkspaceId(Long workspaceId) {
-        getWorkspace(workspaceId);
-
+    public List<PageView> findByWorkspaceId(
+            Long workspaceId, Long ownerId
+    ) {
+        getWorkspace(workspaceId, ownerId);
         return pageRepository.findByWorkspaceId(workspaceId)
-                .stream()
-                .map(this::toView)
-                .toList();
+                .stream().map(this::toView).toList();
     }
 
     @Transactional(readOnly = true)
-    public List<PageView> searchByWorkspaceId(Long workspaceId, String query) {
-        getWorkspace(workspaceId);
-
+    public List<PageView> searchByWorkspaceId(
+            Long workspaceId, Long ownerId, String query
+    ) {
+        getWorkspace(workspaceId, ownerId);
         if (query == null || query.isBlank()) {
-            return findByWorkspaceId(workspaceId);
+            return findByWorkspaceId(workspaceId, ownerId);
         }
-
         return pageRepository.searchByWorkspaceId(workspaceId, query.trim())
-                .stream()
-                .map(this::toView)
-                .toList();
+                .stream().map(this::toView).toList();
     }
 
     @Transactional(readOnly = true)
-    public PageView findById(Long workspaceId, Long pageId) {
-        return toView(getPage(workspaceId, pageId));
+    public PageView findById(
+            Long workspaceId, Long pageId, Long ownerId
+    ) {
+        return toView(getPage(workspaceId, pageId, ownerId));
     }
 
     public PageView create(
-            Long workspaceId,
-            String title,
-            String content
+            Long workspaceId, Long ownerId, String title, String content
     ) {
         if (title == null || title.isBlank()) {
             throw new IllegalArgumentException("Page title is required.");
         }
 
-        Workspace workspace = getWorkspace(workspaceId);
-
+        Workspace workspace = getWorkspace(workspaceId, ownerId);
         Page page = new Page();
         page.setWorkspace(workspace);
         page.setTitle(title.trim());
         page.setContent(PageContentSanitizer.sanitize(content));
-
         return toView(pageRepository.save(page));
     }
 
     public PageView update(
-            Long workspaceId,
-            Long pageId,
-            String title,
-            String content
+            Long workspaceId, Long pageId, Long ownerId,
+            String title, String content
     ) {
         if (title == null || title.isBlank()) {
             throw new IllegalArgumentException("Page title is required.");
         }
 
-        Page page = getPage(workspaceId, pageId);
+        Page page = getPage(workspaceId, pageId, ownerId);
         page.setTitle(title.trim());
         page.setContent(PageContentSanitizer.sanitize(content));
-
         return toView(pageRepository.save(page));
     }
 
-    public void delete(Long workspaceId, Long pageId) {
-        pageRepository.delete(getPage(workspaceId, pageId));
+    public void delete(Long workspaceId, Long pageId, Long ownerId) {
+        pageRepository.delete(getPage(workspaceId, pageId, ownerId));
     }
 
-    private Workspace getWorkspace(Long workspaceId) {
-        return workspaceRepository.findById(workspaceId)
-                .orElseThrow(() ->
-                        new EntityNotFoundException(
-                                "Workspace not found: " + workspaceId
-                        ));
+    private Workspace getWorkspace(Long workspaceId, Long ownerId) {
+        return workspaceRepository.findByIdAndOwnerId(workspaceId, ownerId)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Workspace not found: " + workspaceId));
     }
 
-    private Page getPage(Long workspaceId, Long pageId) {
+    private Page getPage(Long workspaceId, Long pageId, Long ownerId) {
+        Workspace workspace = getWorkspace(workspaceId, ownerId);
         Page page = pageRepository.findById(pageId)
-                .orElseThrow(() ->
-                        new EntityNotFoundException(
-                                "Page not found: " + pageId
-                        ));
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Page not found: " + pageId));
 
-        if (!page.getWorkspace().getId().equals(workspaceId)) {
+        if (!page.getWorkspace().getId().equals(workspace.getId())) {
             throw new EntityNotFoundException(
                     "Page " + pageId + " does not belong to workspace "
-                            + workspaceId
-            );
+                            + workspaceId);
         }
-
         return page;
     }
 

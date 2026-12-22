@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in | Pagecraft</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" th:href="@{/login}">Pagecraft<span>.</span></a>
+    <span class="muted">Your knowledge, organised.</span>
+</header>
+
+<main class="container narrow auth-container">
+    <section class="hero compact">
+        <p class="eyebrow">WELCOME BACK</p>
+        <h1>Sign in to Pagecraft.</h1>
+        <p class="muted">Your ideas and notes are waiting for you.</p>
+    </section>
+
+    <section class="panel">
+        <p class="success" th:if="${param.registered}">
+            Your account has been created. You can now sign in.
+        </p>
+        <p class="success" th:if="${param.logout}">
+            You have been signed out successfully.
+        </p>
+        <p class="error" th:if="${param.error}">
+            Invalid email or password. Please try again.
+        </p>
+
+        <form th:action="@{/login}" method="post">
+            <label for="username">Email address</label>
+            <input id="username" type="email" name="username"
+                   autocomplete="email" required autofocus
+                   placeholder="you@example.com">
+
+            <label for="password">Password</label>
+            <input id="password" type="password" name="password"
+                   autocomplete="current-password" required
+                   placeholder="Your password">
+
+            <button class="auth-submit" type="submit">Sign in</button>
+        </form>
+
+        <p class="auth-footer muted">
+            New to Pagecraft?
+            <a th:href="@{/register}">Create an account</a>
+        </p>
+    </section>
+</main>
+</body>
+</html>

@@ -1,6 +1,7 @@
 package com.pagecraft.service;
 
 import com.pagecraft.dto.WorkspaceView;
+import com.pagecraft.entity.AppUser;
 import com.pagecraft.entity.Workspace;
 import com.pagecraft.repository.PageRepository;
 import com.pagecraft.repository.WorkspaceRepository;
@@ -16,62 +17,66 @@ public class WorkspaceService {
 
     private final WorkspaceRepository workspaceRepository;
     private final PageRepository pageRepository;
+    private final UserService userService;
 
     public WorkspaceService(
             WorkspaceRepository workspaceRepository,
-            PageRepository pageRepository
+            PageRepository pageRepository,
+            UserService userService
     ) {
         this.workspaceRepository = workspaceRepository;
         this.pageRepository = pageRepository;
+        this.userService = userService;
     }
 
     @Transactional(readOnly = true)
-    public List<WorkspaceView> findAll() {
-        return workspaceRepository.findAll()
-                .stream()
-                .map(this::toView)
-                .toList();
+    public List<WorkspaceView> findAll(Long ownerId) {
+        return workspaceRepository.findAllByOwnerId(ownerId)
+                .stream().map(this::toView).toList();
     }
 
     @Transactional(readOnly = true)
-    public WorkspaceView findById(Long id) {
-        return toView(getWorkspace(id));
+    public WorkspaceView findById(Long id, Long ownerId) {
+        return toView(getWorkspace(id, ownerId));
     }
 
-    public WorkspaceView create(String name, String description) {
+    public WorkspaceView create(
+            Long ownerId, String name, String description
+    ) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Workspace name is required.");
         }
 
+        AppUser owner = userService.findById(ownerId);
         Workspace workspace = new Workspace();
+        workspace.setOwner(owner);
         workspace.setName(name.trim());
         workspace.setDescription(description);
 
         return toView(workspaceRepository.save(workspace));
     }
 
-    public WorkspaceView update(Long id, String name, String description) {
+    public WorkspaceView update(
+            Long id, Long ownerId, String name, String description
+    ) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Workspace name is required.");
         }
 
-        Workspace workspace = getWorkspace(id);
+        Workspace workspace = getWorkspace(id, ownerId);
         workspace.setName(name.trim());
         workspace.setDescription(description);
-
         return toView(workspaceRepository.save(workspace));
     }
 
-    public void delete(Long id) {
-        workspaceRepository.delete(getWorkspace(id));
+    public void delete(Long id, Long ownerId) {
+        workspaceRepository.delete(getWorkspace(id, ownerId));
     }
 
-    private Workspace getWorkspace(Long id) {
-        return workspaceRepository.findById(id)
-                .orElseThrow(() ->
-                        new EntityNotFoundException(
-                                "Workspace not found: " + id
-                        ));
+    private Workspace getWorkspace(Long id, Long ownerId) {
+        return workspaceRepository.findByIdAndOwnerId(id, ownerId)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Workspace not found: " + id));
     }
 
     private WorkspaceView toView(Workspace workspace) {

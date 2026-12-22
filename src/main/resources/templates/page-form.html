@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
     <title>Page editor | Pagecraft</title>
     <link rel="stylesheet" th:href="@{/css/style.css}">
     <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css"
@@ -11,8 +13,13 @@
 <body>
 <header class="topbar">
     <a class="brand" th:href="@{/}">Pagecraft<span>.</span></a>
-    <a class="muted" th:href="@{/workspaces/{id}(id=${workspace.id})}"
-       th:text="${workspace.name}">Workspace</a>
+    <div class="topbar-actions">
+        <a class="muted" th:href="@{/workspaces/{id}(id=${workspace.id})}"
+           th:text="${workspace.name}">Workspace</a>
+        <form th:action="@{/logout}" method="post">
+            <button class="button secondary" type="submit">Sign out</button>
+        </form>
+    </div>
 </header>
 
 <main class="container narrow">
@@ -187,7 +194,9 @@
                 const response = await fetch(endpoint, {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/json',
+                        [document.querySelector('meta[name="_csrf_header"]').content]:
+                            document.querySelector('meta[name="_csrf"]').content
                     },
                     body: JSON.stringify({
                         title: title,
