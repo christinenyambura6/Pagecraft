@@ -103,4 +103,61 @@ class FormValidationTest {
 
         assertTrue(validator.validate(form).isEmpty());
     }
+
+
+    @Test
+    void registrationFormShouldRejectPasswordShorterThanTwelveCharacters() {
+        RegistrationForm form = validRegistrationForm();
+        form.setPassword("Short123!");
+        assertPropertyInvalid(form, "password");
+    }
+
+    @Test
+    void registrationFormShouldRejectPasswordExceeding72Utf8Bytes() {
+        RegistrationForm form = validRegistrationForm();
+        form.setPassword("é".repeat(37));
+        assertPropertyInvalid(form, "password");
+    }
+
+    @Test
+    void registrationFormShouldAcceptPasswordAt72Utf8ByteBoundary() {
+        RegistrationForm form = validRegistrationForm();
+        form.setPassword("é".repeat(36));
+        assertTrue(validator.validate(form).isEmpty());
+    }
+
+    @Test
+    void registrationFormShouldRejectBlankPassword() {
+        RegistrationForm form = validRegistrationForm();
+        form.setPassword(" ");
+        assertPropertyInvalid(form, "password");
+    }
+
+    @Test
+    void registrationFormShouldRejectInvalidEmail() {
+        RegistrationForm form = validRegistrationForm();
+        form.setEmail("not-an-email");
+        assertPropertyInvalid(form, "email");
+    }
+
+    private static RegistrationForm validRegistrationForm() {
+        RegistrationForm form = new RegistrationForm();
+        form.setDisplayName("Test Person");
+        form.setEmail("person@example.com");
+        form.setPassword("StrongPassword123!");
+        return form;
+    }
+
+    private static void assertPropertyInvalid(
+            RegistrationForm form,
+            String property
+    ) {
+        assertTrue(
+                validator.validate(form).stream()
+                        .anyMatch(error -> error.getPropertyPath()
+                                .toString().equals(property)),
+                "Expected validation error for " + property
+        );
+    }
+
 }

@@ -180,4 +180,103 @@ class BootstrapServiceTest {
 
         verify(workspaceRepository).flush();
     }
+
+
+    @Test
+    void initializeShouldRejectMalformedEmail() {
+        when(workspaceRepository.countByOwnerIsNull()).thenReturn(0L);
+
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> bootstrapService.initialize(
+                        "not-an-email", "strong-bootstrap-password"
+                )
+        );
+
+        assertTrue(exception.getMessage().contains("valid email address"));
+        verify(userRepository, never()).findByEmail(anyString());
+        verify(userRepository, never()).save(any());
+        verify(passwordEncoder, never()).encode(anyString());
+    }
+
+    @Test
+    void initializeShouldRejectEmailLongerThan254Characters() {
+        when(workspaceRepository.countByOwnerIsNull()).thenReturn(0L);
+
+        String email = "a".repeat(243) + "@example.com";
+        assertTrue(email.length() > 254);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> bootstrapService.initialize(
+                        email, "strong-bootstrap-password"
+                )
+        );
+
+        verify(userRepository, never()).findByEmail(anyString());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void initializeShouldRejectPasswordShorterThanTwelveCharacters() {
+        when(workspaceRepository.countByOwnerIsNull()).thenReturn(0L);
+
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> bootstrapService.initialize(
+                        "owner@example.com", "Short123!"
+                )
+        );
+
+        assertTrue(exception.getMessage().contains("at least 12 characters"));
+        verify(userRepository, never()).findByEmail(anyString());
+        verify(userRepository, never()).save(any());
+        verify(passwordEncoder, never()).encode(anyString());
+    }
+
+    @Test
+    void initializeShouldRejectPasswordExceeding72Utf8Bytes() {
+        when(workspaceRepository.countByOwnerIsNull()).thenReturn(0L);
+
+        String password = "é".repeat(37);
+        assertEquals(74, password.getBytes(
+                java.nio.charset.StandardCharsets.UTF_8
+        ).length);
+
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> bootstrapService.initialize(
+                        "owner@example.com", password
+                )
+        );
+
+        assertTrue(exception.getMessage().contains("72 UTF-8 bytes"));
+        verify(userRepository, never()).findByEmail(anyString());
+        verify(userRepository, never()).save(any());
+        verify(passwordEncoder, never()).encode(anyString());
+    }
+
+    @Test
+    void initializeShouldAcceptPasswordAt72Utf8ByteBoundary() {
+        when(workspaceRepository.countByOwnerIsNull()).thenReturn(0L);
+
+        String password = "é".repeat(36);
+        assertEquals(72, password.getBytes(
+                java.nio.charset.StandardCharsets.UTF_8
+        ).length);
+
+        when(userRepository.findByEmail("owner@example.com"))
+                .thenReturn(Optional.of(existingUser));
+
+        assertDoesNotThrow(
+                () -> bootstrapService.initialize(
+                        "owner@example.com", password
+                )
+        );
+
+        verify(userRepository).findByEmail("owner@example.com");
+        verify(userRepository, never()).save(any());
+        verify(passwordEncoder, never()).encode(anyString());
+    }
+
 }

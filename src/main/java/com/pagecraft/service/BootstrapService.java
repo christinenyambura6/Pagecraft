@@ -8,8 +8,15 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.regex.Pattern;
+
 @Service
 public class BootstrapService {
+
+    private static final Pattern EMAIL_PATTERN =
+            Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
 
     private final AppUserRepository userRepository;
     private final WorkspaceRepository workspaceRepository;
@@ -49,6 +56,8 @@ public class BootstrapService {
             return;
         }
 
+        validateCredentials(email, password);
+
         String normalizedEmail = UserService.normalizeEmail(email);
 
         AppUser owner = userRepository.findByEmail(normalizedEmail)
@@ -58,11 +67,38 @@ public class BootstrapService {
                 ));
 
         if (unownedCount > 0) {
-            for (Workspace workspace :
-                    workspaceRepository.findAllByOwnerIsNull()) {
+            List<Workspace> unownedWorkspaces =
+                    workspaceRepository.findAllByOwnerIsNull();
+
+            for (Workspace workspace : unownedWorkspaces) {
                 workspace.setOwner(owner);
             }
+
             workspaceRepository.flush();
+        }
+    }
+
+    private void validateCredentials(String email, String password) {
+        String normalizedEmail = UserService.normalizeEmail(email);
+
+        if (normalizedEmail.length() > 254
+                || !EMAIL_PATTERN.matcher(normalizedEmail).matches()) {
+            throw new IllegalStateException(
+                    "Bootstrap email must be a valid email address "
+                            + "of no more than 254 characters."
+            );
+        }
+
+        if (password.length() < 12) {
+            throw new IllegalStateException(
+                    "Bootstrap password must contain at least 12 characters."
+            );
+        }
+
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalStateException(
+                    "Bootstrap password must not exceed 72 UTF-8 bytes."
+            );
         }
     }
 

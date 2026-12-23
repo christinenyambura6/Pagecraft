@@ -43,12 +43,11 @@
 
             <label for="password">Password</label>
             <input id="password" type="password" th:field="*{password}"
-                   autocomplete="new-password" minlength="12"
-                   maxlength="72" required
+                   autocomplete="new-password" minlength="12" required
                    placeholder="At least 12 characters">
             <p class="error" th:errors="*{password}"></p>
             <p class="muted password-hint">
-                Use at least 12 characters. Choose a password you do not use elsewhere.
+                Use at least 12 characters and no more than 72 UTF-8 bytes. Choose a password you do not use elsewhere.
             </p>
 
             <button class="auth-submit" type="submit">Create account</button>
