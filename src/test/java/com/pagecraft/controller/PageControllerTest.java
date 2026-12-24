@@ -1,5 +1,7 @@
 package com.pagecraft.controller;
 
+import jakarta.persistence.EntityNotFoundException;
+
 import com.pagecraft.security.SecurityConfig;
 import com.pagecraft.dto.PageView;
 import com.pagecraft.dto.WorkspaceView;
@@ -337,4 +339,81 @@ class PageControllerTest {
                 anyLong(), anyLong(), anyString(), anyString()
         );
     }
+
+    @Test
+    void missingPageShouldReturnNotFoundHtmlPage() throws Exception {
+        when(workspaceService.findById(1L, OWNER_ID))
+                .thenReturn(workspace());
+
+        when(pageService.findById(1L, 999L, OWNER_ID))
+                .thenThrow(new EntityNotFoundException());
+
+        mockMvc.perform(get("/workspaces/1/pages/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(view().name("error/404"));
+    }
+
+    @Test
+    void missingAutosavePageShouldReturnNotFoundJson()
+            throws Exception {
+        when(pageService.update(
+                eq(1L), eq(999L), eq(OWNER_ID),
+                anyString(), anyString()
+        )).thenThrow(new EntityNotFoundException());
+
+        mockMvc.perform(post("/workspaces/1/pages/999/autosave")
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                    "title": "Updated page",
+                                    "content": "<p>My notes</p>"
+                                }
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(
+                        "application/json"
+                ))
+                .andExpect(jsonPath("$.message").value(
+                        "The page or workspace could not be found."
+                ));
+    }
+
+    @Test
+    void unexpectedPageErrorShouldReturnInternalServerErrorHtml()
+            throws Exception {
+        when(workspaceService.findById(1L, OWNER_ID))
+                .thenThrow(new IllegalStateException("Unexpected failure"));
+
+        mockMvc.perform(get("/workspaces/1/pages/new"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(view().name("error/500"));
+    }
+
+    @Test
+    void unexpectedAutosaveErrorShouldReturnInternalServerErrorJson()
+            throws Exception {
+        when(pageService.create(
+                eq(1L), eq(OWNER_ID),
+                anyString(), anyString()
+        )).thenThrow(new IllegalStateException("Unexpected failure"));
+
+        mockMvc.perform(post("/workspaces/1/pages/autosave")
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                    "title": "Autosaved page",
+                                    "content": "<p>My notes</p>"
+                                }
+                                """))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentTypeCompatibleWith(
+                        "application/json"
+                ))
+                .andExpect(jsonPath("$.message").value(
+                        "Pagecraft couldn't save your changes. Please try again."
+                ));
+    }
+
 }

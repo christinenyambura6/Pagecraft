@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Something Went Wrong | Pagecraft</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" th:href="@{/}">Page<span>craft</span></a>
+</header>
+<main class="container narrow">
+    <section class="panel">
+        <p class="eyebrow">500 · SERVER ERROR</p>
+        <h1>Something went wrong.</h1>
+        <p class="muted">
+            Pagecraft couldn't complete your request. Please try again.
+        </p>
+        <a class="button" th:href="@{/}">Return to your workspace</a>
+    </section>
+</main>
+</body>
+</html>
