@@ -247,4 +247,64 @@ class PageServiceTest {
 
         verify(pageRepository, never()).delete(any());
     }
+
+    @Test
+    void createAndUpdateShouldRejectNullTitles() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> pageService.create(1L, 7L, null, "Content")
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> pageService.update(
+                        1L, 10L, 7L, null, "Content"
+                )
+        );
+
+        verify(workspaceRepository, never())
+                .findByIdAndOwnerId(anyLong(), anyLong());
+        verify(pageRepository, never()).save(any());
+    }
+
+    @Test
+    void findByIdShouldRejectMissingPage() {
+        givenOwnedWorkspace(1L, 7L);
+        when(pageRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThrows(
+                EntityNotFoundException.class,
+                () -> pageService.findById(1L, 999L, 7L)
+        );
+    }
+
+
+    @Test
+    void nullSearchShouldReturnAllPages() {
+        givenOwnedWorkspace(1L, 7L);
+        when(pageRepository.findByWorkspaceId(1L))
+                .thenReturn(List.of(page));
+
+        List<PageView> result =
+                pageService.searchByWorkspaceId(1L, 7L, null);
+
+        assertEquals(1, result.size());
+        verify(pageRepository).findByWorkspaceId(1L);
+        verify(pageRepository, never())
+                .searchByWorkspaceId(anyLong(), anyString());
+    }
+
+    @Test
+    void updateShouldRejectBlankTitle() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> pageService.update(
+                        1L, 10L, 7L, "   ", "Content"
+                )
+        );
+
+        verify(workspaceRepository, never())
+                .findByIdAndOwnerId(anyLong(), anyLong());
+        verify(pageRepository, never()).save(any());
+    }
 }

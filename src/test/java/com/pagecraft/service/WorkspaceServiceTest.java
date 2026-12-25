@@ -181,4 +181,39 @@ class WorkspaceServiceTest {
 
         verify(workspaceRepository, never()).delete(any());
     }
+
+    @Test
+    void createAndUpdateShouldRejectNullNames() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> workspaceService.create(1L, null, "Description")
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> workspaceService.update(
+                        10L, 1L, null, "Description"
+                )
+        );
+
+        verify(userService, never()).findById(anyLong());
+        verify(workspaceRepository, never()).save(any());
+        verify(workspaceRepository, never())
+                .findByIdAndOwnerId(anyLong(), anyLong());
+    }
+
+
+    @Test
+    void updateShouldRejectBlankName() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> workspaceService.update(
+                        10L, 1L, "   ", "Description"
+                )
+        );
+
+        verify(workspaceRepository, never())
+                .findByIdAndOwnerId(anyLong(), anyLong());
+        verify(workspaceRepository, never()).save(any());
+    }
 }

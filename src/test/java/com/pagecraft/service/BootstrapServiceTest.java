@@ -279,4 +279,71 @@ class BootstrapServiceTest {
         verify(passwordEncoder, never()).encode(anyString());
     }
 
+
+    @Test
+    void initializeShouldUseDefaultDisplayNameForSeparatorOnlyLocalPart() {
+        when(workspaceRepository.countByOwnerIsNull()).thenReturn(0L);
+        when(userRepository.findByEmail("._+-@example.com"))
+                .thenReturn(Optional.empty());
+        when(passwordEncoder.encode("strong-bootstrap-password"))
+                .thenReturn("encoded-password");
+        when(userRepository.save(any(AppUser.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        bootstrapService.initialize(
+                "._+-@example.com",
+                "strong-bootstrap-password"
+        );
+
+        verify(userRepository).save(argThat(user ->
+                "Pagecraft User".equals(user.getDisplayName())
+        ));
+    }
+
+    @Test
+    void initializeShouldTruncateLongDisplayNameTo100Characters() {
+        when(workspaceRepository.countByOwnerIsNull()).thenReturn(0L);
+
+        String localPart = "a".repeat(101);
+        String email = localPart + "@example.com";
+
+        when(userRepository.findByEmail(email)).thenReturn(Optional.empty());
+        when(passwordEncoder.encode("strong-bootstrap-password"))
+                .thenReturn("encoded-password");
+        when(userRepository.save(any(AppUser.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        bootstrapService.initialize(
+                email,
+                "strong-bootstrap-password"
+        );
+
+        verify(userRepository).save(argThat(user ->
+                user.getDisplayName().length() == 100
+                        && user.getDisplayName().equals("A" + "a".repeat(99))
+        ));
+    }
+
+
+    @Test
+    void initializeShouldRejectNullEmailAndPassword() {
+        when(workspaceRepository.countByOwnerIsNull()).thenReturn(0L);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> bootstrapService.initialize(
+                        null, "strong-bootstrap-password"
+                )
+        );
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> bootstrapService.initialize(
+                        "owner@example.com", null
+                )
+        );
+
+        verify(userRepository, never()).findByEmail(anyString());
+        verify(userRepository, never()).save(any());
+    }
 }
