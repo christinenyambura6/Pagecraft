@@ -1,5 +1,7 @@
 package com.pagecraft.dto.form;
 
+import com.pagecraft.validation.PasswordPolicyValidator;
+
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
@@ -104,6 +106,13 @@ class FormValidationTest {
         assertTrue(validator.validate(form).isEmpty());
     }
 
+
+    @Test
+    void passwordPolicyValidatorShouldAcceptNullPassword() {
+        PasswordPolicyValidator validator = new PasswordPolicyValidator();
+
+        assertTrue(validator.isValid(null, null));
+    }
 
     @Test
     void registrationFormShouldRejectPasswordShorterThanTwelveCharacters() {
