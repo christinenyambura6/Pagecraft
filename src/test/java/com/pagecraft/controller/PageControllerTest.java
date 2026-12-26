@@ -17,6 +17,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.test.context.support.WithAnonymousUser;
 
 import java.time.Instant;
 
@@ -414,6 +415,35 @@ class PageControllerTest {
                 .andExpect(jsonPath("$.message").value(
                         "Pagecraft couldn't save your changes. Please try again."
                 ));
+    }
+
+
+
+    @Test
+    @WithAnonymousUser
+    void anonymousUserShouldNotAccessPage() throws Exception {
+        mockMvc.perform(get("/workspaces/1/pages/10"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("http://localhost/login"));
+
+        verifyNoInteractions(pageService, workspaceService, userService);
+    }
+
+    @Test
+    void autosaveWithoutCsrfShouldBeForbidden() throws Exception {
+        mockMvc.perform(post("/workspaces/1/pages/autosave")
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                    "title": "Unauthorized page",
+                                    "content": "<p>Must not be saved</p>"
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+
+        verify(pageService, never()).create(
+                anyLong(), anyLong(), anyString(), anyString()
+        );
     }
 
 }

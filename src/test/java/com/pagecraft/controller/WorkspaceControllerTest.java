@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.test.context.support.WithAnonymousUser;
 
 import java.time.Instant;
 import java.util.List;
@@ -183,4 +184,28 @@ class WorkspaceControllerTest {
 
         verify(workspaceService).findAll(OWNER_ID);
     }
+
+
+    @Test
+    @WithAnonymousUser
+    void anonymousUserShouldBeRedirectedToLogin() throws Exception {
+        mockMvc.perform(get("/workspaces/1"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("http://localhost/login"));
+
+        verifyNoInteractions(workspaceService, pageService, userService);
+    }
+
+    @Test
+    void createWorkspaceWithoutCsrfShouldBeForbidden() throws Exception {
+        mockMvc.perform(post("/workspaces")
+                        .param("name", "Unauthorized Workspace")
+                        .param("description", "Must not be created"))
+                .andExpect(status().isForbidden());
+
+        verify(workspaceService, never()).create(
+                anyLong(), anyString(), anyString()
+        );
+    }
+
 }
