@@ -74,7 +74,7 @@ Pagecraft follows a layered application architecture:
 
 ### 1. Clone the Repository
 
-    git clone https://gitea.kood.tech/christinenyambura/Pagecraft.git
+    git clone https://github.com/christinenyambura6/Pagecraft.git
     cd Pagecraft
 
 ### 2. Configure Environment Variables

@@ -11,11 +11,20 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
 import java.util.UUID;
@@ -24,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 @Testcontainers
 class PagecraftIntegrationTest {
 
@@ -42,6 +52,9 @@ class PagecraftIntegrationTest {
     }
 
     @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
     private WorkspaceService workspaceService;
 
     @Autowired
@@ -51,14 +64,15 @@ class PagecraftIntegrationTest {
     private UserService userService;
 
     private Long ownerId;
+    private String ownerEmail;
 
     @BeforeEach
     void createTestAccount() {
-        String uniqueEmail = "integration-" + UUID.randomUUID()
+        ownerEmail = "integration-" + UUID.randomUUID()
                 + "@example.test";
         AppUser user = userService.register(
                 "Integration Tester",
-                uniqueEmail,
+                ownerEmail,
                 "IntegrationPass123!"
         );
         ownerId = user.getId();
@@ -306,4 +320,62 @@ class PagecraftIntegrationTest {
                 ownerId
         ).title()).isEqualTo("Private Page");
     }
+
+    @Test
+    void shouldAllowPublicAccessToLoginAndRegistrationPages()
+            throws Exception {
+        mockMvc.perform(get("/login"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/register"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldRedirectUnauthenticatedUsersToLogin()
+            throws Exception {
+        mockMvc.perform(get("/"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("http://localhost/login"));
+    }
+
+    @Test
+    void shouldAllowAuthenticatedUserToAccessDashboard()
+            throws Exception {
+        mockMvc.perform(get("/").with(user(ownerEmail)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldAuthenticateUserWithValidCredentials()
+            throws Exception {
+        mockMvc.perform(post("/login")
+                        .with(csrf())
+                        .param("username", ownerEmail)
+                        .param("password", "IntegrationPass123!"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void shouldRejectInvalidLoginCredentials()
+            throws Exception {
+        mockMvc.perform(post("/login")
+                        .with(csrf())
+                        .param("username", ownerEmail)
+                        .param("password", "WrongPassword123!"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?error"));
+    }
+
+    @Test
+    void shouldLogoutAuthenticatedUser()
+            throws Exception {
+        mockMvc.perform(post("/logout")
+                        .with(user(ownerEmail))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?logout"));
+    }
+
 }
