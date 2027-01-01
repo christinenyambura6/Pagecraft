@@ -322,6 +322,45 @@ class PagecraftIntegrationTest {
     }
 
     @Test
+    void shouldPreventAuthenticatedUserAccessingAnotherUsersResources()
+            throws Exception {
+        AppUser secondUser = userService.register(
+                "Second HTTP Tester",
+                "second-http-" + UUID.randomUUID() + "@example.test",
+                "AnotherPass12345!"
+        );
+
+        WorkspaceView privateWorkspace = workspaceService.create(
+                ownerId, "HTTP Private Workspace", "Private to first user"
+        );
+
+        PageView privatePage = pageService.create(
+                privateWorkspace.id(), ownerId,
+                "HTTP Private Page", "Private content"
+        );
+
+        mockMvc.perform(get("/workspaces/" + privateWorkspace.id())
+                        .with(user(secondUser.getEmail())))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get(
+                        "/workspaces/" + privateWorkspace.id()
+                                + "/pages/" + privatePage.id()
+                ).with(user(secondUser.getEmail())))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get(
+                        "/workspaces/" + privateWorkspace.id()
+                                + "/pages/" + privatePage.id() + "/edit"
+                ).with(user(secondUser.getEmail())))
+                .andExpect(status().isNotFound());
+
+        assertThat(pageService.findById(
+                privateWorkspace.id(), privatePage.id(), ownerId
+        ).title()).isEqualTo("HTTP Private Page");
+    }
+
+    @Test
     void shouldAllowPublicAccessToLoginAndRegistrationPages()
             throws Exception {
         mockMvc.perform(get("/login"))
