@@ -10,6 +10,7 @@ import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
@@ -56,6 +57,9 @@ class PagecraftIntegrationTest {
     private MockMvc mockMvc;
 
     @Autowired
+    private Environment environment;
+
+    @Autowired
     private WorkspaceService workspaceService;
 
     @Autowired
@@ -77,6 +81,30 @@ class PagecraftIntegrationTest {
                 "IntegrationPass123!"
         );
         ownerId = user.getId();
+    }
+
+    @Test
+    void shouldConfigureThirtyMinuteSessionTimeout() {
+        assertThat(environment.getProperty(
+                "server.servlet.session.timeout"
+        )).isEqualTo("30m");
+    }
+
+    @Test
+    void shouldConfigureSecureSessionCookieDefaults() {
+        assertThat(environment.getProperty(
+                "server.servlet.session.cookie.http-only",
+                Boolean.class
+        )).isTrue();
+
+        assertThat(environment.getProperty(
+                "server.servlet.session.cookie.same-site"
+        )).isEqualTo("lax");
+
+        assertThat(environment.getProperty(
+                "server.servlet.session.cookie.secure",
+                Boolean.class
+        )).isFalse();
     }
 
     @Test
@@ -406,6 +434,29 @@ class PagecraftIntegrationTest {
                         .param("password", "WrongPassword123!"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login?error"));
+    }
+
+    @Test
+    void shouldChangeSessionIdAfterSuccessfulLogin()
+            throws Exception {
+        MockHttpSession preAuthenticationSession = new MockHttpSession();
+        String originalSessionId = preAuthenticationSession.getId();
+
+        var loginResult = mockMvc.perform(post("/login")
+                        .session(preAuthenticationSession)
+                        .with(csrf())
+                        .param("username", ownerEmail)
+                        .param("password", "IntegrationPass123!"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"))
+                .andReturn();
+
+        MockHttpSession authenticatedSession = (MockHttpSession)
+                loginResult.getRequest().getSession(false);
+
+        assertThat(authenticatedSession).isNotNull();
+        assertThat(authenticatedSession.getId())
+                .isNotEqualTo(originalSessionId);
     }
 
     @Test
