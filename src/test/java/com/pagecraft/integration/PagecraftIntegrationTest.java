@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -415,6 +416,39 @@ class PagecraftIntegrationTest {
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login?logout"));
+    }
+
+
+    @Test
+    void shouldInvalidateRealLoginSessionAfterLogout()
+            throws Exception {
+        var loginResult = mockMvc.perform(post("/login")
+                        .with(csrf())
+                        .param("username", ownerEmail)
+                        .param("password", "IntegrationPass123!"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"))
+                .andReturn();
+
+        MockHttpSession session = (MockHttpSession)
+                loginResult.getRequest().getSession(false);
+
+        assertThat(session).isNotNull();
+
+        mockMvc.perform(get("/").session(session))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/logout")
+                        .session(session)
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?logout"));
+
+        assertThat(session.isInvalid()).isTrue();
+
+        mockMvc.perform(get("/"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("http://localhost/login"));
     }
 
 }
